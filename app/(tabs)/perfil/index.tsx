@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React from "react";
-import { ScrollView, StyleSheet, Text, View, Image, Pressable } from "react-native";
+import { ScrollView, StyleSheet, Text, View, Pressable } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { Button, ProfilePicture } from "../../../components";
@@ -23,7 +23,7 @@ const MOCK_RECOMMENDATIONS = [
     comentario: '¡Increíble de principio a fin! Te vuela la cabeza.',
     visibilidad: 'seguidores',
     created_at: '2026-07-15T10:00:00Z',
-    poster_url: 'https://image.tmdb.org/t/p/w200/9gk7adHYeDvHkYSBghZ81rmMkIG.jpg' 
+    poster_url: ''
   },
   {
     id: '102',
@@ -32,7 +32,7 @@ const MOCK_RECOMMENDATIONS = [
     comentario: 'La mejor serie, aunque el final me decepcionó un poco.',
     visibilidad: 'solo_destinatarios',
     created_at: '2026-07-10T14:30:00Z',
-    poster_url: 'https://image.tmdb.org/t/p/w200/u3bZgnGQ9T01sWNhyveQz0wH0Hl.jpg' 
+    poster_url: ''
   }
 ];
 
@@ -112,11 +112,16 @@ export default function Perfil() {
           </View>
 
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Recomendaciones publicadas</Text>
+            <Pressable style={styles.sectionHeader} onPress={() => router.push("/perfil/recommendations")}>
+              <Text style={styles.sectionTitle}>Últimas recomendaciones</Text>
+              <Ionicons name="chevron-forward" size={20} color={COLORS.MUTED_FOREGROUND} />
+            </Pressable>
             <View style={styles.historyList}>
               {MOCK_RECOMMENDATIONS.map(rec => (
                 <View key={rec.id} style={styles.historyCard}>
-                  <Image source={{ uri: rec.poster_url }} style={styles.historyPoster} />
+                  <View style={[styles.historyPoster, styles.historyPosterPlaceholder]}>
+                    <Ionicons name="image-outline" size={28} color={COLORS.MUTED_FOREGROUND} />
+                  </View>
                   <View style={styles.historyInfo}>
                     <View style={styles.historyHeader}>
                       <Text style={styles.historyType}>{rec.tipo === 'pelicula' ? 'Película' : 'Serie'}</Text>
@@ -231,6 +236,11 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.FONT_SIZE_16,
     fontFamily: fontFamilies.FONT_SEMIBOLD,
     color: COLORS.FOREGROUND,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     marginBottom: spacingVariables.PADDING_5,
   },
   circleList: {
@@ -264,6 +274,10 @@ const styles = StyleSheet.create({
     width: 80,
     height: 120,
     backgroundColor: COLORS.MUTED,
+  },
+  historyPosterPlaceholder: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   historyInfo: {
     flex: 1,

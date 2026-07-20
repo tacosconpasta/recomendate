@@ -22,3 +22,5 @@ export type { PopupVariant } from "./feedback/Popup";
 export { default as Modal } from "./feedback/Modal";
 
 export { default as ProfilePicture } from "./media/ProfilePicture";
+export { default as ListItemCard } from "./media/ListItemCard";
+export type { ListItemCardProps } from "./media/ListItemCard";

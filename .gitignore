@@ -35,3 +35,18 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
+# AI agents / assistants
+.agents/
+.claude/
+AGENTS.md
+CLAUDE.md
+skills-lock.json
+
+# Context & docs
+CONTEXT.md
+
+# Database scripts
+*.sql
+
+# Lock files (keep only package-lock or pnpm-lock, not both)
+pnpm-lock.yaml
