@@ -31,7 +31,7 @@ export default function Perfil() {
 
   return (
     <View style={styles.screen}>
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
 
       <SafeAreaView style={styles.flex}>
         <ScrollView

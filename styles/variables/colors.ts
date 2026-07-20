@@ -29,39 +29,39 @@ type ColorVariables = {
   OVERLAY: string;
 };
 
-//Esquema neutro de alto contraste (estilo shadcn); los valores se
-//reemplazarán manualmente cuando exista una identidad visual definida.
+//Paleta cinematográfica oscura inspirada en Letterboxd: fondo casi negro,
+//superficies elevadas en gris-azulado oscuro, acento ámbar como spotlight.
 export const COLORS: ColorVariables = {
   //Superficies
-  BACKGROUND: "#FFFFFF",
-  FOREGROUND: "#0A0A0A",
-  CARD: "#FFFFFF",
-  CARD_FOREGROUND: "#0A0A0A",
+  BACKGROUND: "#0E1117",
+  FOREGROUND: "#F0EDE8",
+  CARD: "#1A1E28",
+  CARD_FOREGROUND: "#F0EDE8",
 
   //Acciones principales
-  PRIMARY: "#171717",
-  PRIMARY_FOREGROUND: "#FAFAFA",
-  SECONDARY: "#F5F5F5",
-  SECONDARY_FOREGROUND: "#171717",
+  PRIMARY: "#D4831E",
+  PRIMARY_FOREGROUND: "#FFFFFF",
+  SECONDARY: "#222834",
+  SECONDARY_FOREGROUND: "#A0AAB8",
 
   //Elementos de apoyo
-  MUTED: "#F5F5F5",
-  MUTED_FOREGROUND: "#737373",
-  ACCENT: "#F5F5F5",
-  ACCENT_FOREGROUND: "#171717",
+  MUTED: "#1A1E28",
+  MUTED_FOREGROUND: "#7A8AA0",
+  ACCENT: "#D4831E",
+  ACCENT_FOREGROUND: "#FFFFFF",
 
   //Estados
-  DESTRUCTIVE: "#DC2626",
-  DESTRUCTIVE_FOREGROUND: "#FAFAFA",
-  SUCCESS: "#16A34A",
-  SUCCESS_FOREGROUND: "#FAFAFA",
+  DESTRUCTIVE: "#E85454",
+  DESTRUCTIVE_FOREGROUND: "#FFFFFF",
+  SUCCESS: "#4CAF7D",
+  SUCCESS_FOREGROUND: "#FFFFFF",
 
   //Bordes y focus
-  BORDER: "#E5E5E5",
-  INPUT: "#E5E5E5",
-  RING: "#0A0A0A",
-  PLACEHOLDER: "#A3A3A3",
+  BORDER: "#2A3245",
+  INPUT: "#222834",
+  RING: "#D4831E",
+  PLACEHOLDER: "#556070",
 
   //Overlays
-  OVERLAY: "rgba(10, 10, 10, 0.5)",
+  OVERLAY: "rgba(0, 0, 0, 0.80)",
 };

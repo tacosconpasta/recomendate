@@ -112,7 +112,7 @@ export default function Register() {
   if (success) {
     return (
       <View style={styles.screen}>
-        <StatusBar style="dark" />
+        <StatusBar style="light" />
 
         <SafeAreaView style={styles.flex}>
           <View style={styles.successContent}>
@@ -135,7 +135,7 @@ export default function Register() {
 
   return (
     <View style={styles.screen}>
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
 
       <SafeAreaView style={styles.flex}>
         <KeyboardAvoidingView
