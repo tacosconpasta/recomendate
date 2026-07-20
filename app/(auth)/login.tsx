@@ -12,8 +12,9 @@ import {
   Image
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Button, Popup, TextField } from "../../components";
+import { Button, Modal, Popup, TextField } from "../../components";
 import { API_BASE_URL } from "../../config/api";
+import { parsearMensajeError } from "../../lib/api/client";
 import { useAuth } from "../../lib/auth/AuthContext";
 import { isSupabaseConfigured } from "../../lib/supabase";
 import { COLORS } from "../../styles/variables/colors";
@@ -40,7 +41,13 @@ export default function Login() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string | undefined>>({});
 
   const [error, setError] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+
+  // Restablecer contraseña
+  const [modalOlvide, setModalOlvide] = useState(false);
+  const [emailOlvide, setEmailOlvide] = useState("");
+  const [enviandoOlvide, setEnviandoOlvide] = useState(false);
 
   // --- Validadores individuales ---
   const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -56,12 +63,13 @@ export default function Login() {
       if (apellido.trim().length > 25) return "Máximo 25 caracteres.";
       return undefined;
     },
+    // Mismas reglas que el backend (RegisterRequest / tabla usuarios).
     nombreUsuario: () => {
       if (!nombreUsuario.trim()) return "El nombre de usuario es obligatorio.";
       if (nombreUsuario.trim().length < 3) return "Mínimo 3 caracteres.";
       if (nombreUsuario.trim().length > 30) return "Máximo 30 caracteres.";
-      if (!/^[a-zA-Z0-9._]+$/.test(nombreUsuario.trim()))
-        return "Solo letras, números, puntos y guiones bajos.";
+      if (!/^[a-zA-Z0-9_]+$/.test(nombreUsuario.trim()))
+        return "Solo letras, números y guiones bajos.";
       return undefined;
     },
     email: () => {
@@ -72,7 +80,8 @@ export default function Login() {
     },
     password: () => {
       if (!password) return "La contraseña es obligatoria.";
-      if (password.length < 6) return "Mínimo 6 caracteres.";
+      // El backend exige mínimo 8 (RegisterRequest); validar igual aquí.
+      if (!isLoginView && password.length < 8) return "Mínimo 8 caracteres.";
       return undefined;
     },
   };
@@ -135,7 +144,8 @@ export default function Login() {
 
         if (!response.ok) {
           const text = await response.text();
-          setError(text || "Correo electrónico o contraseña incorrectos.");
+          setError(parsearMensajeError(text, response.status)
+            || "Correo electrónico o contraseña incorrectos.");
           return;
         }
 
@@ -148,14 +158,14 @@ export default function Login() {
         });
 
       } else {
-        // Flujo de Registro — payload alineado con tabla `usuarios`
+        // Flujo de Registro — payload en camelCase, como espera RegisterRequest
         const response = await fetch(`${API_BASE_URL}/auth/register`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             nombre: nombre.trim(),
             apellido: apellido.trim(),
-            nombre_usuario: nombreUsuario.trim(),
+            nombreUsuario: nombreUsuario.trim(),
             email: email.trim(),
             password,
           }),
@@ -163,13 +173,17 @@ export default function Login() {
 
         if (!response.ok) {
           const text = await response.text();
-          setError(text || "Error al crear la cuenta.");
+          setError(parsearMensajeError(text, response.status) || "Error al crear la cuenta.");
           return;
         }
 
-        // Si el registro hace login automático o requiere verificar el correo
+        // La cuenta requiere verificar el correo antes de poder iniciar sesión.
         setIsLoginView(true);
-        setError("Cuenta creada exitosamente. Por favor, inicia sesión.");
+        setPassword("");
+        setFieldErrors({});
+        setAviso(
+          "Cuenta creada. Revisa tu correo y verifica la cuenta antes de iniciar sesión.",
+        );
         return;
       }
 
@@ -178,6 +192,43 @@ export default function Login() {
       setError("No se pudo conectar con el servidor. Intenta de nuevo.");
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  // Solicita el correo de restablecimiento de contraseña. El backend responde
+  // igual exista o no la cuenta, para no revelar correos registrados.
+  const handleOlvideContrasena = async () => {
+    const destino = emailOlvide.trim();
+    if (!EMAIL_REGEX.test(destino)) {
+      setError("Ingresa un correo válido para restablecer la contraseña.");
+      return;
+    }
+
+    if (API_BASE_URL === "") {
+      setError("La configuración del servidor no está completa localmente.");
+      return;
+    }
+
+    setEnviandoOlvide(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/forgot-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: destino }),
+      });
+
+      if (!response.ok) {
+        const text = await response.text();
+        setError(parsearMensajeError(text, response.status));
+        return;
+      }
+
+      setModalOlvide(false);
+      setAviso("Si el correo está registrado, recibirás un enlace para restablecer tu contraseña.");
+    } catch {
+      setError("No se pudo conectar con el servidor. Intenta de nuevo.");
+    } finally {
+      setEnviandoOlvide(false);
     }
   };
 
@@ -237,7 +288,7 @@ export default function Login() {
               onBlur={() => validateField("nombreUsuario")}
               maxLength={30}
               error={fieldErrors.nombreUsuario}
-              helperText="Solo letras, números, puntos y guiones bajos."
+              helperText="Solo letras, números y guiones bajos."
             />
           </>
         )}
@@ -262,7 +313,21 @@ export default function Login() {
           onChangeText={setPassword}
           onBlur={() => validateField("password")}
           error={fieldErrors.password}
+          helperText={isLoginView ? undefined : "Mínimo 8 caracteres."}
         />
+
+        {isLoginView && (
+          <Pressable
+            onPress={() => {
+              setEmailOlvide(email.trim());
+              setModalOlvide(true);
+            }}
+            style={styles.forgotButton}
+            accessibilityRole="button"
+          >
+            <Text style={styles.forgotText}>¿Olvidaste tu contraseña?</Text>
+          </Pressable>
+        )}
 
         <Button
           text={
@@ -345,6 +410,38 @@ export default function Login() {
           </ScrollView>
         </KeyboardAvoidingView>
       )}
+
+      {/* Restablecer contraseña por correo */}
+      <Modal
+        visible={modalOlvide}
+        title="Restablecer contraseña"
+        onClose={() => setModalOlvide(false)}
+        confirmText={enviandoOlvide ? "Enviando..." : "Enviar enlace"}
+        onConfirm={enviandoOlvide ? () => {} : handleOlvideContrasena}
+      >
+        <View style={styles.forgotModalContent}>
+          <Text style={styles.forgotModalText}>
+            Te enviaremos un enlace para restablecer tu contraseña.
+          </Text>
+          <TextField
+            label="Correo electrónico"
+            placeholder="correo@ejemplo.com"
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            value={emailOlvide}
+            onChangeText={setEmailOlvide}
+          />
+        </View>
+      </Modal>
+
+      <Popup
+        visible={aviso !== null}
+        title="Listo"
+        message={aviso ?? undefined}
+        variant="success"
+        onClose={() => setAviso(null)}
+      />
 
       <Popup
         visible={error !== null}
@@ -449,6 +546,23 @@ const styles = StyleSheet.create({
   toggleViewButton: {
     alignItems: "center",
     marginTop: spacingVariables.PADDING_20,
+  },
+  forgotButton: {
+    alignSelf: "flex-end",
+    marginTop: -spacingVariables.PADDING_10,
+  },
+  forgotText: {
+    fontSize: fontSizes.FONT_SIZE_14,
+    fontFamily: fontFamilies.FONT_MEDIUM,
+    color: COLORS.MUTED_FOREGROUND,
+  },
+  forgotModalContent: {
+    gap: spacingVariables.PADDING_15,
+  },
+  forgotModalText: {
+    fontSize: fontSizes.FONT_SIZE_14,
+    fontFamily: fontFamilies.FONT_REGULAR,
+    color: COLORS.MUTED_FOREGROUND,
   },
   toggleViewText: {
     fontSize: fontSizes.FONT_SIZE_14,
