@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import React from "react";
+import React, { useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { RecomendacionResponse } from "../../lib/api/recomendaciones";
 import { useContenidoTmdb } from "../../lib/tmdb";
@@ -20,7 +20,17 @@ export type RecomendacionCardProps = {
   onToggleInteres?: () => void;
   //Ocultar la firma del autor cuando la pantalla ya lo da por contexto
   mostrarFirma?: boolean;
+  //En la vista ampliada (sin onPress), tocar la tarjeta alterna entre el
+  //comentario recortado y el texto completo
+  expandible?: boolean;
 };
+
+//Líneas visibles del comentario cuando está recortado
+const LINEAS_COMENTARIO = 3;
+
+//A partir de esta longitud se asume que el comentario puede quedar recortado
+//y se muestra el indicio de "Ver más"
+const UMBRAL_VER_MAS = 120;
 
 // Cantidad máxima de avatares de destinatarios apilados en el encabezado.
 const MAX_AVATARES = 3;
@@ -42,8 +52,17 @@ export default function RecomendacionCard({
   onPressUsuario,
   onToggleInteres,
   mostrarFirma = true,
+  expandible = false,
 }: RecomendacionCardProps) {
   const contenido = useContenidoTmdb(recomendacion.tmdbId, recomendacion.tipo);
+  const [expandido, setExpandido] = useState(false);
+
+  // El tap de la tarjeta abre el detalle cuando hay onPress; en la vista
+  // ampliada (expandible) alterna el largo del comentario.
+  const manejarPress = onPress ?? (expandible ? () => setExpandido((v) => !v) : undefined);
+
+  const puedeExpandir =
+    expandible && recomendacion.comentario.length > UMBRAL_VER_MAS;
 
   const tipoLabel = recomendacion.tipo === "pelicula" ? "Película" : "Serie";
   const titulo = contenido?.titulo || tipoLabel;
@@ -65,9 +84,9 @@ export default function RecomendacionCard({
 
   return (
     <Pressable
-      style={({ pressed }) => [styles.card, pressed && onPress ? styles.cardPressed : null]}
-      onPress={onPress}
-      disabled={!onPress}
+      style={({ pressed }) => [styles.card, pressed && manejarPress ? styles.cardPressed : null]}
+      onPress={manejarPress}
+      disabled={!manejarPress}
       accessibilityRole="button"
     >
       <View style={styles.header}>
@@ -129,9 +148,15 @@ export default function RecomendacionCard({
             {tipoLabel}
             {contenido?.anio ? ` · ${contenido.anio}` : ""}
           </Text>
-          <Text style={styles.comentario} numberOfLines={3}>
+          <Text
+            style={styles.comentario}
+            numberOfLines={expandido ? undefined : LINEAS_COMENTARIO}
+          >
             {recomendacion.comentario}
           </Text>
+          {puedeExpandir && (
+            <Text style={styles.verMas}>{expandido ? "Ver menos" : "Ver más"}</Text>
+          )}
         </View>
       </View>
 
@@ -296,6 +321,13 @@ const styles = StyleSheet.create({
     color: COLORS.FOREGROUND,
     marginTop: spacingVariables.PADDING_5,
     lineHeight: 20,
+  },
+
+  verMas: {
+    fontSize: fontSizes.FONT_SIZE_12,
+    fontFamily: fontFamilies.FONT_MEDIUM,
+    color: COLORS.MUTED_FOREGROUND,
+    marginTop: 4,
   },
 
   footer: {

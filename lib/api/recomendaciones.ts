@@ -58,8 +58,9 @@ export interface CrearRecomendacionInput {
 export const COMENTARIO_MIN = 10;
 export const COMENTARIO_MAX = 500;
 
-// GET /recomendaciones/feed — muro: recomendaciones de mis seguidos más las
-// dirigidas a mí, de la más reciente a la más antigua.
+// GET /recomendaciones/feed — muro: las recomendaciones dirigidas a mí, las
+// que reciben las personas que sigo y las que mis seguidos publican para su
+// círculo, de la más reciente a la más antigua.
 export function obtenerFeed(
   limit = 20,
   offset = 0,

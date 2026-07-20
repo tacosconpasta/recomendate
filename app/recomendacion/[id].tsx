@@ -261,6 +261,7 @@ export default function DetalleRecomendacion() {
             <View style={styles.listHeader}>
               <RecomendacionCard
                 recomendacion={recomendacion}
+                expandible
                 onPressUsuario={(nombreUsuario) => router.push(`/usuario/${nombreUsuario}`)}
                 onToggleInteres={alternarInteres}
               />

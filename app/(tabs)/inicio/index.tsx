@@ -124,8 +124,8 @@ export default function Inicio() {
       <View style={styles.emptyState}>
         <Ionicons name="film-outline" size={44} color={COLORS.MUTED_FOREGROUND} />
         <Text style={styles.emptyText}>
-          Aquí aparecerán las recomendaciones de las personas que sigues y las
-          que te dediquen. Empieza siguiendo a alguien desde Buscar.
+          Aquí aparecerá lo que le recomienden a las personas que sigues y lo
+          que te dediquen a ti. Empieza siguiendo a alguien desde Buscar.
         </Text>
       </View>
     );
