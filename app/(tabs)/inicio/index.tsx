@@ -5,6 +5,7 @@ import React, { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
+  Pressable,
   RefreshControl,
   StyleSheet,
   Text,
@@ -13,6 +14,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Button, Popup, RecomendacionCard } from "../../../components";
 import { ApiError } from "../../../lib/api/client";
+import { contarNoLeidas } from "../../../lib/api/notificaciones";
 import {
   marcarInteres,
   obtenerFeed,
@@ -40,10 +42,17 @@ export default function Inicio() {
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
   // Error de una acción deliberada (interés): se muestra en Popup.
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
+  // Badge de la campanita de notificaciones.
+  const [noLeidas, setNoLeidas] = useState(0);
 
   const cargar = useCallback(async (refrescar = false) => {
     if (refrescar) setRefrescando(true);
     setErrorCarga(null);
+
+    // El contador de la campanita es secundario: si falla, no afecta al muro.
+    contarNoLeidas()
+      .then((r) => setNoLeidas(r.noLeidasCount))
+      .catch(() => {});
 
     try {
       const pagina = await obtenerFeed(PAGE, 0);
@@ -153,11 +162,29 @@ export default function Inicio() {
           ListHeaderComponent={
             <View style={styles.header}>
               <Text style={styles.title}>Recomendate</Text>
-              <Button
-                text="+ Crear"
-                size="small"
-                onPress={() => router.navigate("/crear")}
-              />
+              <View style={styles.headerAcciones}>
+                <Pressable
+                  onPress={() => router.push("/notificaciones")}
+                  style={styles.campanita}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Notificaciones"
+                >
+                  <Ionicons name="notifications-outline" size={24} color={COLORS.FOREGROUND} />
+                  {noLeidas > 0 && (
+                    <View style={styles.badge}>
+                      <Text style={styles.badgeText}>
+                        {noLeidas > 9 ? "9+" : noLeidas}
+                      </Text>
+                    </View>
+                  )}
+                </Pressable>
+                <Button
+                  text="+ Crear"
+                  size="small"
+                  onPress={() => router.navigate("/crear")}
+                />
+              </View>
             </View>
           }
           ListEmptyComponent={renderVacio()}
@@ -217,6 +244,35 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.FONT_SIZE_24,
     fontFamily: fontFamilies.FONT_BOLD,
     color: COLORS.FOREGROUND,
+  },
+
+  headerAcciones: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacingVariables.PADDING_15,
+  },
+
+  campanita: {
+    position: "relative",
+  },
+
+  badge: {
+    position: "absolute",
+    top: -4,
+    right: -6,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: COLORS.DESTRUCTIVE,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 3,
+  },
+
+  badgeText: {
+    fontSize: fontSizes.FONT_SIZE_10,
+    fontFamily: fontFamilies.FONT_BOLD,
+    color: COLORS.DESTRUCTIVE_FOREGROUND,
   },
 
   emptyState: {

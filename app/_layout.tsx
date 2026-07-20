@@ -32,6 +32,7 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="usuario/[nombreUsuario]" />
         <Stack.Screen name="recomendacion/[id]" />
+        <Stack.Screen name="notificaciones" />
         <Stack.Screen name="styles" />
       </Stack>
     </AuthProvider>
