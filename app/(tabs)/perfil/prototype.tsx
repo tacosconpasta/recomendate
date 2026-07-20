@@ -1,229 +1,360 @@
 import { StatusBar } from "expo-status-bar";
 import React, { useState } from "react";
-import { ScrollView, StyleSheet, Text, View, Image, Pressable, Dimensions } from "react-native";
+import { ScrollView, StyleSheet, Text, View, Image, Pressable, TextInput } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { COLORS } from "../../../styles/variables/colors";
+import { Ionicons, Feather } from "@expo/vector-icons";
 import { fontFamilies } from "../../../styles/variables/fonts";
-import { fontSizes } from "../../../styles/variables/fontSize";
-import { radiusVariables } from "../../../styles/variables/radius";
-import { spacingVariables } from "../../../styles/variables/spacing";
-import { Button } from "../../../components";
 
-// -- PROTOTYPE NOTES --
-// This is a throwaway prototype to visualize the two states of the Profile UI 
-// (Own Profile vs Public Profile) using the Vibrant & Block-based design system.
-// Run this by navigating to /perfil/prototype in your app.
-
-const { width } = Dimensions.get("window");
-const COLUMN_COUNT = 3;
-const POSTER_SPACING = 4;
-// Calcula el ancho exacto para 3 columnas descontando paddings y espacios
-const POSTER_WIDTH = (width - spacingVariables.PADDING_20 * 2 - POSTER_SPACING * (COLUMN_COUNT - 1)) / COLUMN_COUNT;
-
-// Mock Data
-const MOCK_USER = {
-  name: "Alexis",
-  username: "@alexis_movies",
-  bio: "Cine, palomitas y cero snobismo. 🍿🎬",
-  followers: 124,
-  following: 89,
-};
-
-const MOCK_MOVIES = [
-  "https://image.tmdb.org/t/p/w500/q6y0Go1tsGEsmtFryDOJo3dENHA.jpg",
-  "https://image.tmdb.org/t/p/w500/8cdWjvZQUExUUTzyp4t6EDMubfO.jpg",
-  "https://image.tmdb.org/t/p/w500/d5iIlFn5s0ImszYzBPb8SPCPb1s.jpg",
-  "https://image.tmdb.org/t/p/w500/7WsyChQLEftFiDOVTGkv3hFpyyt.jpg",
-  "https://image.tmdb.org/t/p/w500/wKIjI8QZUNk1JdUS1i59Gz5GzG0.jpg",
-  "https://image.tmdb.org/t/p/w500/arw2vcBveWOVZr6pxd9XTd1TdQa.jpg",
-];
+const ORANGE = "#F06A35";
+const DARK = "#2D2D3A";
+const GRAY = "#8A8A8E";
 
 export default function ProfilePrototype() {
-  const [activeVariant, setActiveVariant] = useState<"OWN" | "PUBLIC">("OWN");
-  
+  const [activeTab, setActiveTab] = useState<"PROFILE" | "EDIT">("PROFILE");
+
   return (
     <View style={styles.screen}>
       <StatusBar style="dark" />
-      
       <SafeAreaView style={styles.flex} edges={['top']}>
-        {activeVariant === "OWN" ? <OwnProfile /> : <PublicProfile />}
+        {activeTab === "PROFILE" ? <ProfileScreen /> : <EditProfileScreen />}
       </SafeAreaView>
 
-      {/* Floating Bottom Bar for Prototype Switching */}
+      {/* Prototype Switcher */}
       <View style={styles.prototypeBar}>
         <Pressable 
-          style={[styles.protoBtn, activeVariant === "OWN" && styles.protoBtnActive]}
-          onPress={() => setActiveVariant("OWN")}
+          style={[styles.protoBtn, activeTab === "PROFILE" && styles.protoBtnActive]}
+          onPress={() => setActiveTab("PROFILE")}
         >
-          <Text style={styles.protoBtnText}>Perfil Propio</Text>
+          <Text style={[styles.protoBtnText, activeTab === "PROFILE" && {color: "#FFF"}]}>Profile</Text>
         </Pressable>
         <Pressable 
-          style={[styles.protoBtn, activeVariant === "PUBLIC" && styles.protoBtnActive]}
-          onPress={() => setActiveVariant("PUBLIC")}
+          style={[styles.protoBtn, activeTab === "EDIT" && styles.protoBtnActive]}
+          onPress={() => setActiveTab("EDIT")}
         >
-          <Text style={styles.protoBtnText}>Perfil Público</Text>
+          <Text style={[styles.protoBtnText, activeTab === "EDIT" && {color: "#FFF"}]}>Edit</Text>
         </Pressable>
       </View>
     </View>
   );
 }
 
-function ProfileHeader({ isOwn }: { isOwn: boolean }) {
+function Header({ title }: { title: string }) {
   return (
-    <View style={styles.headerBlock}>
-      <View style={styles.headerTop}>
-        <View style={styles.avatarPlaceholder}>
-          <Text style={styles.avatarLetter}>{MOCK_USER.name.charAt(0)}</Text>
-        </View>
-        <View style={styles.statsContainer}>
-          <View style={styles.statBox}>
-            <Text style={styles.statNumber}>{MOCK_USER.followers}</Text>
-            <Text style={styles.statLabel}>Seguidores</Text>
-          </View>
-          <View style={styles.statBox}>
-            <Text style={styles.statNumber}>{MOCK_USER.following}</Text>
-            <Text style={styles.statLabel}>Seguidos</Text>
-          </View>
-        </View>
+    <View style={styles.header}>
+      <Pressable style={styles.backButton}>
+        <Ionicons name="chevron-back" size={24} color="#000" />
+      </Pressable>
+      <Text style={styles.headerTitle}>{title}</Text>
+      <View style={{ width: 24 }} /> {/* Spacer */}
+    </View>
+  );
+}
+
+function Avatar() {
+  return (
+    <View style={styles.avatarContainer}>
+      <View style={styles.avatarOuter}>
+        <Image 
+          source={{ uri: "https://i.pravatar.cc/150?img=11" }} 
+          style={styles.avatar} 
+        />
       </View>
-
-      <Text style={styles.name}>{MOCK_USER.name}</Text>
-      <Text style={styles.username}>{MOCK_USER.username}</Text>
-      <Text style={styles.bio}>{MOCK_USER.bio}</Text>
-
-      <View style={styles.actionRow}>
-        {isOwn ? (
-          <Button text="Editar Perfil" variant="secondary" onPress={() => {}} style={styles.fullWidthButton} />
-        ) : (
-          <Button text="Seguir usuario" variant="primary" onPress={() => {}} style={styles.fullWidthButton} />
-        )}
+      <View style={styles.editBadge}>
+        <Ionicons name="pencil" size={12} color="#FFF" />
       </View>
     </View>
   );
 }
 
-function OwnProfile() {
+function ProfileScreen() {
   return (
-    <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-      <ProfileHeader isOwn={true} />
-      
-      <View style={styles.settingsBlock}>
-        <Text style={styles.sectionTitle}>Ajustes de Cuenta</Text>
-        
-        <Pressable style={styles.settingItem}>
-          <Text style={styles.settingText}>Notificaciones</Text>
-        </Pressable>
-        <Pressable style={styles.settingItem}>
-          <Text style={styles.settingText}>Privacidad</Text>
-        </Pressable>
-        
-        {/* We use an existing Button component, assuming it supports variant="outline" or similar. */}
-        <View style={styles.logoutWrapper}>
-          <Button text="Cerrar sesión" variant="outline" onPress={() => {}} />
+    <View style={styles.flex}>
+      <Header title="Profile" />
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <View style={styles.center}>
+          <Avatar />
+          <Text style={styles.name}>MD Rafi Islam</Text>
         </View>
-      </View>
-    </ScrollView>
+
+        <View style={styles.statsRow}>
+          <View style={styles.statBox}>
+            <Text style={styles.statNum}>1,089</Text>
+            <Text style={styles.statLabel}>Followers</Text>
+          </View>
+          <View style={styles.divider} />
+          <View style={styles.statBox}>
+            <Text style={styles.statNum}>275</Text>
+            <Text style={styles.statLabel}>Following</Text>
+          </View>
+          <View style={styles.divider} />
+          <View style={styles.statBox}>
+            <Text style={styles.statNum}>10</Text>
+            <Text style={styles.statLabel}>Events</Text>
+          </View>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>About Me</Text>
+          <Text style={styles.aboutText}>
+            Pellentesque mattis scelerisque aliquam tincidunt lacus. 
+            Convallis aliquam tortor et tincidunt cras fringilla aliquet 
+            amet. Mauris tempus ultrices fermentum aliquet. Justo 
+            tortor amet placerat ornare. Gravida non cursus quis sed 
+            ullamcorper eu sed sit. Urna tincidunt morbi netus leo. 
+            Metus, scelerisque mauris quis risus leo... <Text style={styles.readMore}>Read More</Text>
+          </Text>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Interest</Text>
+          <View style={styles.interestGrid}>
+            <InterestPill icon="🏆" label="Design" />
+            <InterestPill icon="🍔" label="Food" />
+            <InterestPill icon="⚙️" label="Programing" />
+            <InterestPill icon="🎵" label="Music" />
+            <InterestPill icon="⚽" label="Sports" />
+            <InterestPill icon="🎨" label="Art" />
+          </View>
+        </View>
+      </ScrollView>
+    </View>
   );
 }
 
-function PublicProfile() {
+function InterestPill({ icon, label }: { icon: string; label: string }) {
   return (
-    <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-      <ProfileHeader isOwn={false} />
-      
-      <View style={styles.gridContainer}>
-        <Text style={styles.sectionTitle}>Recomendaciones ({MOCK_MOVIES.length})</Text>
-        <View style={styles.grid}>
-          {MOCK_MOVIES.map((url, i) => (
-            <Pressable key={i} style={styles.posterWrapper}>
-              <Image source={{ uri: url }} style={styles.poster} />
-            </Pressable>
-          ))}
+    <View style={styles.pill}>
+      <Text style={styles.pillIcon}>{icon}</Text>
+      <Text style={styles.pillLabel}>{label}</Text>
+    </View>
+  );
+}
+
+function EditProfileScreen() {
+  return (
+    <View style={styles.flex}>
+      <Header title="Edit Profile" />
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <View style={styles.center}>
+          <Avatar />
         </View>
+        
+        <View style={styles.form}>
+          <FormField label="Full Name" value="MD Rafi Islam" />
+          <FormField label="Date of Birth" value="18 February, 2001" rightIcon={<Feather name="calendar" size={18} color={GRAY} />} />
+          <FormField label="Location" value="Uttara, Dhaka, Bangladesh" rightIcon={<Ionicons name="location-outline" size={20} color={GRAY} />} />
+          <FormField label="Interested Event" value="Design; Art; Sports; Programing; Food; Music" rightIcon={<Ionicons name="chevron-down" size={20} color={GRAY} />} />
+        </View>
+
+        <Pressable style={styles.saveBtn}>
+          <Text style={styles.saveBtnText}>SAVE CHANGES</Text>
+        </Pressable>
+      </ScrollView>
+    </View>
+  );
+}
+
+function FormField({ label, value, rightIcon }: { label: string; value: string; rightIcon?: React.ReactNode }) {
+  return (
+    <View style={styles.fieldContainer}>
+      <Text style={styles.fieldLabel}>{label}</Text>
+      <View style={styles.inputBox}>
+        <TextInput style={styles.input} value={value} editable={false} />
+        {rightIcon && <View style={styles.rightIcon}>{rightIcon}</View>}
       </View>
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  // Background inspired by UI-UX Vibrant theme (Light Rose)
-  screen: { flex: 1, backgroundColor: "#FFF1F2" }, 
+  screen: { flex: 1, backgroundColor: "#FFFFFF" },
   flex: { flex: 1 },
   scrollContent: {
-    paddingHorizontal: spacingVariables.PADDING_20,
-    paddingTop: spacingVariables.PADDING_20,
-    paddingBottom: 140, // space for proto bar
-    gap: spacingVariables.PADDING_30,
+    paddingHorizontal: 20,
+    paddingBottom: 100,
   },
-  
-  // Header (Block-based vibrant style)
-  headerBlock: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: radiusVariables.RADIUS_XL,
-    padding: spacingVariables.PADDING_20,
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 15,
+    paddingVertical: 15,
+  },
+  backButton: {
+    padding: 5,
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontFamily: fontFamilies.FONT_SEMIBOLD,
+    color: "#000",
+  },
+  center: {
+    alignItems: "center",
+    marginTop: 10,
+  },
+  avatarContainer: {
+    position: "relative",
+    marginBottom: 15,
+  },
+  avatarOuter: {
+    padding: 3,
+    borderRadius: 60,
+    borderWidth: 1,
+    borderColor: "#E5E5E5",
+  },
+  avatar: {
+    width: 90,
+    height: 90,
+    borderRadius: 45,
+  },
+  editBadge: {
+    position: "absolute",
+    bottom: 5,
+    right: 5,
+    backgroundColor: ORANGE,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    justifyContent: "center",
+    alignItems: "center",
     borderWidth: 2,
-    borderColor: "#FECDD3", 
-    // Hard shadow characteristic of brutalist/vibrant modern UI
-    shadowColor: "#E11D48",
-    shadowOffset: { width: 4, height: 4 },
-    shadowOpacity: 1,
-    shadowRadius: 0,
-    elevation: 8,
+    borderColor: "#FFF",
   },
-  headerTop: { flexDirection: "row", alignItems: "center", marginBottom: spacingVariables.PADDING_20 },
-  avatarPlaceholder: {
-    width: 80, height: 80, borderRadius: 40,
-    backgroundColor: "#E11D48", // Primary Rose
-    justifyContent: "center", alignItems: "center",
-    borderWidth: 3, borderColor: "#FFFFFF"
+  name: {
+    fontSize: 20,
+    fontFamily: fontFamilies.FONT_BOLD,
+    color: "#000",
   },
-  avatarLetter: {
-    fontSize: 36, fontFamily: fontFamilies.FONT_BOLD, color: "#FFFFFF",
+  statsRow: {
+    flexDirection: "row",
+    justifyContent: "space-evenly",
+    alignItems: "center",
+    marginTop: 25,
+    marginBottom: 30,
   },
-  statsContainer: { flex: 1, flexDirection: "row", justifyContent: "space-evenly" },
-  statBox: { alignItems: "center" },
-  statNumber: { fontSize: fontSizes.FONT_SIZE_24, fontFamily: fontFamilies.FONT_BOLD, color: "#881337" },
-  statLabel: { fontSize: fontSizes.FONT_SIZE_12, fontFamily: fontFamilies.FONT_REGULAR, color: "#FB7185" },
-  
-  name: { fontSize: fontSizes.FONT_SIZE_24, fontFamily: fontFamilies.FONT_BOLD, color: "#881337" },
-  username: { fontSize: fontSizes.FONT_SIZE_14, fontFamily: fontFamilies.FONT_SEMIBOLD, color: "#E11D48", marginBottom: spacingVariables.PADDING_10 },
-  bio: { fontSize: fontSizes.FONT_SIZE_14, fontFamily: fontFamilies.FONT_REGULAR, color: "#881337", marginBottom: spacingVariables.PADDING_20 },
-  
-  actionRow: { flexDirection: "row", marginTop: spacingVariables.PADDING_10 },
-  fullWidthButton: { flex: 1 },
-  
-  // Own Profile specific
-  settingsBlock: { gap: spacingVariables.PADDING_15 },
-  sectionTitle: { fontSize: fontSizes.FONT_SIZE_20, fontFamily: fontFamilies.FONT_BOLD, color: "#881337", marginBottom: spacingVariables.PADDING_10 },
-  settingItem: {
+  statBox: {
+    alignItems: "center",
+  },
+  statNum: {
+    fontSize: 18,
+    fontFamily: fontFamilies.FONT_BOLD,
+    color: "#000",
+  },
+  statLabel: {
+    fontSize: 12,
+    fontFamily: fontFamilies.FONT_REGULAR,
+    color: GRAY,
+    marginTop: 4,
+  },
+  divider: {
+    width: 1,
+    height: 30,
+    backgroundColor: "#E5E5E5",
+  },
+  section: {
+    marginBottom: 25,
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontFamily: fontFamilies.FONT_BOLD,
+    color: "#000",
+    marginBottom: 15,
+  },
+  aboutText: {
+    fontSize: 14,
+    fontFamily: fontFamilies.FONT_REGULAR,
+    color: GRAY,
+    lineHeight: 22,
+  },
+  readMore: {
+    color: ORANGE,
+    fontFamily: fontFamilies.FONT_SEMIBOLD,
+  },
+  interestGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 12,
+  },
+  pill: {
+    flexDirection: "row",
+    alignItems: "center",
     backgroundColor: "#FFFFFF",
-    padding: spacingVariables.PADDING_20,
-    borderRadius: radiusVariables.RADIUS_LG,
-    borderWidth: 2, borderColor: "#FECDD3",
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 30,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 5,
+    elevation: 2,
   },
-  settingText: { fontSize: fontSizes.FONT_SIZE_16, fontFamily: fontFamilies.FONT_SEMIBOLD, color: "#881337" },
-  logoutWrapper: { marginTop: spacingVariables.PADDING_20 },
-
-  // Public Profile specific
-  gridContainer: { flex: 1 },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: POSTER_SPACING },
-  posterWrapper: { 
-    width: POSTER_WIDTH, 
-    aspectRatio: 2/3, 
-    backgroundColor: "#FECDD3", 
-    borderRadius: radiusVariables.RADIUS_SM, 
-    overflow: "hidden" 
+  pillIcon: {
+    fontSize: 14,
+    marginRight: 8,
   },
-  poster: { width: "100%", height: "100%" },
+  pillLabel: {
+    fontSize: 14,
+    fontFamily: fontFamilies.FONT_MEDIUM,
+    color: "#333",
+  },
+  
+  // Edit Profile specific
+  form: {
+    marginTop: 20,
+    gap: 20,
+  },
+  fieldContainer: {},
+  fieldLabel: {
+    fontSize: 13,
+    fontFamily: fontFamilies.FONT_SEMIBOLD,
+    color: "#333",
+    marginBottom: 8,
+  },
+  inputBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#E5E5E5",
+    borderRadius: 12,
+    paddingHorizontal: 15,
+    height: 50,
+  },
+  input: {
+    flex: 1,
+    fontSize: 14,
+    fontFamily: fontFamilies.FONT_REGULAR,
+    color: GRAY,
+  },
+  rightIcon: {
+    marginLeft: 10,
+  },
+  saveBtn: {
+    backgroundColor: DARK,
+    height: 56,
+    borderRadius: 12,
+    justifyContent: "center",
+    alignItems: "center",
+    marginTop: 40,
+    shadowColor: DARK,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  saveBtnText: {
+    color: "#FFF",
+    fontSize: 14,
+    fontFamily: fontFamilies.FONT_BOLD,
+    letterSpacing: 1,
+  },
 
-  // Prototype Switcher Bar
   prototypeBar: {
-    position: "absolute", bottom: 30, left: 20, right: 20,
-    backgroundColor: "#881337", borderRadius: radiusVariables.RADIUS_FULL,
+    position: "absolute", bottom: 30, left: 60, right: 60,
+    backgroundColor: "#FFF", borderRadius: 30,
     flexDirection: "row", padding: 6,
-    shadowColor: "#000", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 10,
+    shadowColor: "#000", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.15, shadowRadius: 8, elevation: 10,
   },
-  protoBtn: { flex: 1, paddingVertical: 12, alignItems: "center", borderRadius: radiusVariables.RADIUS_FULL },
-  protoBtnActive: { backgroundColor: "#E11D48" },
-  protoBtnText: { color: "#FFF", fontFamily: fontFamilies.FONT_BOLD, fontSize: fontSizes.FONT_SIZE_14 }
+  protoBtn: { flex: 1, paddingVertical: 10, alignItems: "center", borderRadius: 24 },
+  protoBtnActive: { backgroundColor: ORANGE },
+  protoBtnText: { color: "#333", fontFamily: fontFamilies.FONT_BOLD, fontSize: 12 }
 });
