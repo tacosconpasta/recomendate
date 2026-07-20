@@ -1,6 +1,5 @@
 import React, { ReactNode } from "react";
 import { Pressable, StyleSheet } from "react-native";
-import { COLORS } from "../../styles/variables/colors";
 import { radiusVariables } from "../../styles/variables/radius";
 import { spacingVariables } from "../../styles/variables/spacing";
 
@@ -11,9 +10,10 @@ type TabButtonProps = {
   isActive: boolean;
 };
 
-//Botón individual del TabBar: solo ícono; la selección se indica con el
-//fondo de píldora y el cambio de color del ícono. La etiqueta se usa
-//únicamente para accesibilidad.
+//Botón individual del TabBar: solo ícono. El fondo del botón activo no vive
+//aquí: es la píldora deslizante que TabBar dibuja detrás; el botón solo
+//cambia el color de su ícono. La etiqueta se usa únicamente para
+//accesibilidad.
 export default function TabButton({
   icon,
   label,
@@ -25,7 +25,6 @@ export default function TabButton({
       onPress={onPress}
       style={({ pressed }) => [
         styles.tabButton,
-        isActive && styles.tabButtonActive,
         pressed && { opacity: 0.7 },
       ]}
       accessibilityRole="tab"
@@ -38,15 +37,13 @@ export default function TabButton({
 }
 
 const styles = StyleSheet.create({
+  //Alto fijo para que el radio de la píldora del botón (alto/2 por
+  //RADIUS_FULL) sea estable y la barra pueda quedar concéntrica con él.
   tabButton: {
+    height: 48,
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: spacingVariables.PADDING_10,
     paddingHorizontal: spacingVariables.PADDING_15,
     borderRadius: radiusVariables.RADIUS_FULL,
-  },
-
-  tabButtonActive: {
-    backgroundColor: COLORS.PRIMARY,
   },
 });

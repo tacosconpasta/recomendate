@@ -9,7 +9,7 @@ import {
   StyleSheet,
   Text,
   View,
-  Image
+  Image,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Button, Modal, Popup, TextField } from "../../components";
@@ -33,12 +33,14 @@ export default function Login() {
   const [password, setPassword] = useState("");
 
   // Campos exclusivos de Registro (alineados con tabla `usuarios` en gen_db.sql)
-  const [nombre, setNombre] = useState("");           // VARCHAR(25) NOT NULL
-  const [apellido, setApellido] = useState("");       // VARCHAR(25) NOT NULL
+  const [nombre, setNombre] = useState(""); // VARCHAR(25) NOT NULL
+  const [apellido, setApellido] = useState(""); // VARCHAR(25) NOT NULL
   const [nombreUsuario, setNombreUsuario] = useState(""); // VARCHAR(30) NOT NULL UNIQUE
 
   // Errores por campo (inline)
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string | undefined>>({});
+  const [fieldErrors, setFieldErrors] = useState<
+    Record<string, string | undefined>
+  >({});
 
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -128,7 +130,7 @@ export default function Login() {
     try {
       if (API_BASE_URL === "" || !isSupabaseConfigured) {
         setError(
-          "La configuración del servidor no está completa localmente. Por favor, contactar a soporte."
+          "La configuración del servidor no está completa localmente. Por favor, contactar a soporte.",
         );
         setIsLoading(false);
         return;
@@ -144,8 +146,10 @@ export default function Login() {
 
         if (!response.ok) {
           const text = await response.text();
-          setError(parsearMensajeError(text, response.status)
-            || "Correo electrónico o contraseña incorrectos.");
+          setError(
+            parsearMensajeError(text, response.status) ||
+              "Correo electrónico o contraseña incorrectos.",
+          );
           return;
         }
 
@@ -156,7 +160,6 @@ export default function Login() {
           nombreUsuario: data.nombreUsuario,
           email: data.email,
         });
-
       } else {
         // Flujo de Registro — payload en camelCase, como espera RegisterRequest
         const response = await fetch(`${API_BASE_URL}/auth/register`, {
@@ -173,7 +176,10 @@ export default function Login() {
 
         if (!response.ok) {
           const text = await response.text();
-          setError(parsearMensajeError(text, response.status) || "Error al crear la cuenta.");
+          setError(
+            parsearMensajeError(text, response.status) ||
+              "Error al crear la cuenta.",
+          );
           return;
         }
 
@@ -224,7 +230,9 @@ export default function Login() {
       }
 
       setModalOlvide(false);
-      setAviso("Si el correo está registrado, recibirás un enlace para restablecer tu contraseña.");
+      setAviso(
+        "Si el correo está registrado, recibirás un enlace para restablecer tu contraseña.",
+      );
     } catch {
       setError("No se pudo conectar con el servidor. Intenta de nuevo.");
     } finally {
@@ -234,10 +242,18 @@ export default function Login() {
 
   // --- Bloque reutilizable: Cabecera Cinemática ---
   const renderImageHeader = () => (
-    <View style={isLoginView ? styles.imageContainerFixed : styles.imageContainerScrollable}>
+    <View
+      style={
+        isLoginView
+          ? styles.imageContainerFixed
+          : styles.imageContainerScrollable
+      }
+    >
       {/* TODO: Reemplaza source={{ uri: '...' }} con tu require('../../assets/images/tu-imagen.jpg') */}
-      <Image 
-        source={{ uri: 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?q=80&w=2070&auto=format&fit=crop' }} 
+      <Image
+        source={{
+          uri: "https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?q=80&w=2070&auto=format&fit=crop",
+        }}
         style={styles.image}
         resizeMode="cover"
       />
@@ -292,7 +308,6 @@ export default function Login() {
             />
           </>
         )}
-
         <TextField
           label="Correo electrónico"
           placeholder="correo@ejemplo.com"
@@ -304,7 +319,6 @@ export default function Login() {
           onBlur={() => validateField("email")}
           error={fieldErrors.email}
         />
-
         <TextField
           label="Contraseña"
           placeholder="Tu contraseña"
@@ -315,7 +329,6 @@ export default function Login() {
           error={fieldErrors.password}
           helperText={isLoginView ? undefined : "Mínimo 8 caracteres."}
         />
-
         {isLoginView && (
           <Pressable
             onPress={() => {
@@ -328,14 +341,13 @@ export default function Login() {
             <Text style={styles.forgotText}>¿Olvidaste tu contraseña?</Text>
           </Pressable>
         )}
-
         <Button
           text={
             isLoading
               ? "Cargando..."
               : isLoginView
-              ? "Iniciar sesión"
-              : "Crear cuenta"
+                ? "Iniciar sesión"
+                : "Crear cuenta"
           }
           onPress={handleSubmit}
           size="large"
@@ -343,20 +355,18 @@ export default function Login() {
           disabled={isLoading}
           style={styles.button}
         />
-
-        <Pressable
-          onPress={handleToggleView}
-          style={styles.toggleViewButton}
-        >
+        <Pressable onPress={handleToggleView} style={styles.toggleViewButton}>
           <Text style={styles.toggleViewText}>
             {isLoginView ? "¿No tienes cuenta? " : "¿Ya tienes cuenta? "}
-            <Text style={{ color: "#F97316", fontFamily: fontFamilies.FONT_BOLD }}>
+            <Text
+              style={{ color: "#F97316", fontFamily: fontFamilies.FONT_BOLD }}
+            >
               {isLoginView ? "Regístrate" : "Inicia sesión"}
             </Text>
           </Text>
         </Pressable>
-
         {/* Footer para Devs */}
+        {/*
         {isLoginView && (
           <View style={styles.footer}>
             <Button
@@ -367,6 +377,7 @@ export default function Login() {
             />
           </View>
         )}
+        */}
       </View>
     </View>
   );
