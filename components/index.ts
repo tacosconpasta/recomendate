@@ -24,3 +24,7 @@ export { default as Modal } from "./feedback/Modal";
 export { default as ProfilePicture } from "./media/ProfilePicture";
 export { default as ListItemCard } from "./media/ListItemCard";
 export type { ListItemCardProps } from "./media/ListItemCard";
+export { default as RecomendacionCard } from "./media/RecomendacionCard";
+export type { RecomendacionCardProps } from "./media/RecomendacionCard";
+export { default as BuscadorContenidoModal } from "./media/BuscadorContenidoModal";
+export type { BuscadorContenidoModalProps } from "./media/BuscadorContenidoModal";

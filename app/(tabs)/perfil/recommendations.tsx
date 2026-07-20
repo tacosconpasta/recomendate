@@ -1,24 +1,34 @@
-import { StatusBar } from "expo-status-bar";
-import React, { useState } from "react";
-import { ScrollView, StyleSheet, Text, View, Pressable, Modal, Image } from "react-native";
-import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import React, { useCallback, useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  Image,
+  Modal as RNModal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Button, RadioGroup, SearchBar } from "../../../components";
+import { Button, Modal, Popup, RadioGroup, SearchBar } from "../../../components";
+import { ApiError } from "../../../lib/api/client";
+import {
+  actualizarRecomendacion,
+  eliminarRecomendacion,
+  obtenerRecomendacionesDeUsuario,
+  RecomendacionResponse,
+  Visibilidad,
+} from "../../../lib/api/recomendaciones";
+import { useAuth } from "../../../lib/auth/AuthContext";
+import { ContenidoTmdb, obtenerContenido } from "../../../lib/tmdb";
 import { COLORS } from "../../../styles/variables/colors";
 import { fontFamilies } from "../../../styles/variables/fonts";
 import { fontSizes } from "../../../styles/variables/fontSize";
-import { spacingVariables } from "../../../styles/variables/spacing";
 import { radiusVariables } from "../../../styles/variables/radius";
-
-type RecType = {
-  id: string;
-  title: string;
-  tipo: string;
-  comentario: string;
-  visibilidad: string;
-  created_at: string;
-};
+import { spacingVariables } from "../../../styles/variables/spacing";
 
 // Visibilidad real de una recomendación (columna `visibilidad`): solo dos modos.
 const VISIBILITY_OPTIONS = [
@@ -26,45 +36,74 @@ const VISIBILITY_OPTIONS = [
   { label: "Solo destinatarios", value: "solo_destinatarios" },
 ];
 
-const MOCK_RECS: RecType[] = [
-  {
-    id: "101",
-    title: "Inception",
-    tipo: "pelicula",
-    comentario: "¡Increíble de principio a fin! Te vuela la cabeza.",
-    visibilidad: "seguidores",
-    created_at: "2026-07-15T10:00:00Z",
-  },
-  {
-    id: "102",
-    title: "Game of Thrones",
-    tipo: "serie",
-    comentario: "La mejor serie, aunque el final me decepcionó un poco.",
-    visibilidad: "solo_destinatarios",
-    created_at: "2026-07-10T14:30:00Z",
-  },
-  {
-    id: "103",
-    title: "Breaking Bad",
-    tipo: "serie",
-    comentario: "Obra maestra absoluta de principio a fin.",
-    visibilidad: "seguidores",
-    created_at: "2026-07-05T09:00:00Z",
-  },
-];
-
+// Gestión de las recomendaciones enviadas (las que el usuario le ha hecho a
+// otros; no confundir con las que recibe, que viven en su perfil público):
+// lista completa con buscador local, cambio de visibilidad y eliminación.
 export default function Recommendations() {
   const router = useRouter();
+  const { user } = useAuth();
+
+  const [recomendaciones, setRecomendaciones] = useState<RecomendacionResponse[]>([]);
+  const [cargando, setCargando] = useState(true);
+  const [errorCarga, setErrorCarga] = useState<string | null>(null);
+  const [errorAccion, setErrorAccion] = useState<string | null>(null);
+
+  // Contenidos de TMDB resueltos por clave "tipo:tmdbId" para título y portada.
+  const [contenidos, setContenidos] = useState<Record<string, ContenidoTmdb | null>>({});
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedRec, setSelectedRec] = useState<RecType | null>(null);
-  const [newVisibility, setNewVisibility] = useState("");
+  const [selectedRec, setSelectedRec] = useState<RecomendacionResponse | null>(null);
+  const [newVisibility, setNewVisibility] = useState<string | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  const [recAEliminar, setRecAEliminar] = useState<RecomendacionResponse | null>(null);
 
-  const filteredRecs = searchQuery.trim()
-    ? MOCK_RECS.filter(r => r.title.toLowerCase().includes(searchQuery.toLowerCase()))
-    : MOCK_RECS;
+  const cargar = useCallback(async () => {
+    if (!user) return;
 
-  const handleOpenModal = (rec: RecType) => {
+    setCargando(true);
+    setErrorCarga(null);
+    try {
+      // Sobre el perfil propio el backend devuelve todas las recomendaciones.
+      const pagina = await obtenerRecomendacionesDeUsuario(user.nombreUsuario, 50, 0);
+      setRecomendaciones(pagina.items);
+    } catch (e) {
+      setErrorCarga(e instanceof ApiError ? e.message : "No se pudieron cargar tus recomendaciones.");
+    } finally {
+      setCargando(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    cargar();
+  }, [cargar]);
+
+  // Resolver título y portada de cada contenido para render y buscador local.
+  useEffect(() => {
+    recomendaciones.forEach((rec) => {
+      const clave = `${rec.tipo}:${rec.tmdbId}`;
+      if (clave in contenidos) return;
+
+      obtenerContenido(rec.tmdbId, rec.tipo).then((contenido) =>
+        setContenidos((prev) => ({ ...prev, [clave]: contenido })),
+      );
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recomendaciones]);
+
+  const tituloDe = (rec: RecomendacionResponse) =>
+    contenidos[`${rec.tipo}:${rec.tmdbId}`]?.titulo
+      || (rec.tipo === "pelicula" ? "Película" : "Serie");
+
+  const termino = searchQuery.trim().toLowerCase();
+  const filteredRecs = termino
+    ? recomendaciones.filter(
+        (rec) =>
+          tituloDe(rec).toLowerCase().includes(termino)
+          || rec.comentario.toLowerCase().includes(termino),
+      )
+    : recomendaciones;
+
+  const handleOpenModal = (rec: RecomendacionResponse) => {
     setSelectedRec(rec);
     setNewVisibility(rec.visibilidad);
   };
@@ -73,17 +112,138 @@ export default function Recommendations() {
     setSelectedRec(null);
   };
 
-  const handleSave = () => {
-    console.log(`Guardar ${selectedRec?.title} con visibilidad ${newVisibility}`);
-    handleCloseModal();
+  const handleSave = async () => {
+    if (!selectedRec || !newVisibility || guardando) return;
+
+    setGuardando(true);
+    try {
+      const actualizada = await actualizarRecomendacion(selectedRec.id, {
+        comentario: selectedRec.comentario,
+        visibilidad: newVisibility as Visibilidad,
+      });
+      setRecomendaciones((prev) =>
+        prev.map((r) => (r.id === actualizada.id ? actualizada : r)),
+      );
+      handleCloseModal();
+    } catch (e) {
+      setErrorAccion(e instanceof ApiError ? e.message : "No se pudo cambiar la visibilidad.");
+    } finally {
+      setGuardando(false);
+    }
   };
 
-  const getVisibilityLabel = (v: string) => {
-    switch (v) {
-      case "seguidores": return "Seguidores";
-      case "solo_destinatarios": return "Solo destinatarios";
-      default: return v;
+  const handleEliminar = async () => {
+    const objetivo = recAEliminar;
+    if (!objetivo) return;
+
+    setRecAEliminar(null);
+    try {
+      await eliminarRecomendacion(objetivo.id);
+      setRecomendaciones((prev) => prev.filter((r) => r.id !== objetivo.id));
+    } catch (e) {
+      setErrorAccion(e instanceof ApiError ? e.message : "No se pudo eliminar la recomendación.");
     }
+  };
+
+  const getVisibilityLabel = (v: string) =>
+    v === "seguidores" ? "Seguidores" : "Solo destinatarios";
+
+  const renderPoster = (rec: RecomendacionResponse, estilo: object) => {
+    const contenido = contenidos[`${rec.tipo}:${rec.tmdbId}`];
+
+    if (contenido?.posterUrl) {
+      return <Image source={{ uri: contenido.posterUrl }} style={estilo} />;
+    }
+
+    return (
+      <View style={[estilo, styles.posterPlaceholder]}>
+        <Ionicons name="image-outline" size={28} color={COLORS.MUTED_FOREGROUND} />
+      </View>
+    );
+  };
+
+  const renderLista = () => {
+    if (cargando) {
+      return (
+        <View style={styles.emptyState}>
+          <ActivityIndicator color={COLORS.PRIMARY} />
+        </View>
+      );
+    }
+
+    if (errorCarga) {
+      return (
+        <View style={styles.emptyState}>
+          <Ionicons name="cloud-offline-outline" size={44} color={COLORS.MUTED_FOREGROUND} />
+          <Text style={styles.emptyText}>{errorCarga}</Text>
+        </View>
+      );
+    }
+
+    if (filteredRecs.length === 0) {
+      return (
+        <View style={styles.emptyState}>
+          <Ionicons name="film-outline" size={44} color={COLORS.MUTED_FOREGROUND} />
+          <Text style={styles.emptyText}>
+            {recomendaciones.length === 0
+              ? "Aún no le has recomendado nada a nadie."
+              : "Ninguna recomendación coincide con la búsqueda."}
+          </Text>
+        </View>
+      );
+    }
+
+    return (
+      <View style={styles.listContainer}>
+        {filteredRecs.map((rec) => (
+          <View key={rec.id} style={styles.card}>
+            {renderPoster(rec, styles.poster)}
+
+            <View style={styles.infoContainer}>
+              <Pressable onPress={() => router.push(`/recomendacion/${rec.id}`)}>
+                <Text style={styles.cardTitle} numberOfLines={2}>{tituloDe(rec)}</Text>
+                <Text style={styles.cardType}>
+                  {rec.tipo === "pelicula" ? "Película" : "Serie"}
+                </Text>
+                <Text style={styles.cardComment} numberOfLines={2}>{rec.comentario}</Text>
+              </Pressable>
+
+              <View style={styles.statsRow}>
+                <View style={styles.stat}>
+                  <Ionicons name="heart-outline" size={14} color={COLORS.MUTED_FOREGROUND} />
+                  <Text style={styles.statText}>{rec.interesesCount}</Text>
+                </View>
+                <View style={styles.stat}>
+                  <Ionicons name="chatbubble-outline" size={13} color={COLORS.MUTED_FOREGROUND} />
+                  <Text style={styles.statText}>{rec.comentariosCount}</Text>
+                </View>
+              </View>
+
+              <View style={{ flex: 1 }} />
+
+              <View style={styles.actionsRow}>
+                <Pressable
+                  style={({ pressed }) => [styles.actionButton, pressed && styles.actionButtonPressed]}
+                  onPress={() => handleOpenModal(rec)}
+                  accessibilityRole="button"
+                >
+                  <Ionicons name="eye-outline" size={16} color={COLORS.PRIMARY} />
+                  <Text style={styles.actionButtonText}>{getVisibilityLabel(rec.visibilidad)}</Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => setRecAEliminar(rec)}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                >
+                  <Ionicons name="trash-outline" size={18} color={COLORS.DESTRUCTIVE} />
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        ))}
+      </View>
+    );
   };
 
   return (
@@ -97,7 +257,7 @@ export default function Recommendations() {
             <Pressable onPress={() => router.back()} style={styles.backBtn}>
               <Ionicons name="chevron-back" size={24} color={COLORS.FOREGROUND} />
             </Pressable>
-            <Text style={styles.title}>Mis recomendaciones</Text>
+            <Text style={styles.title}>Recomendaciones enviadas</Text>
             <View style={{ width: 40 }} />
           </View>
 
@@ -115,36 +275,12 @@ export default function Recommendations() {
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.listContainer}>
-            {filteredRecs.map((rec) => (
-              <View key={rec.id} style={styles.card}>
-                <View style={[styles.poster, styles.posterPlaceholder]}>
-                  <Ionicons name="image-outline" size={28} color={COLORS.MUTED_FOREGROUND} />
-                </View>
-
-                <View style={styles.infoContainer}>
-                  <Text style={styles.cardTitle} numberOfLines={2}>{rec.title}</Text>
-                  <Text style={styles.cardType}>{rec.tipo === "pelicula" ? "Película" : "Serie"}</Text>
-                  <Text style={styles.cardComment} numberOfLines={2}>{rec.comentario}</Text>
-
-                  <View style={{ flex: 1 }} />
-
-                  <Pressable
-                    style={({ pressed }) => [styles.actionButton, pressed && styles.actionButtonPressed]}
-                    onPress={() => handleOpenModal(rec)}
-                  >
-                    <Ionicons name="eye-outline" size={16} color={COLORS.PRIMARY} />
-                    <Text style={styles.actionButtonText}>{getVisibilityLabel(rec.visibilidad)}</Text>
-                  </Pressable>
-                </View>
-              </View>
-            ))}
-          </View>
+          {renderLista()}
         </ScrollView>
       </SafeAreaView>
 
       {/* Modal Inferior para Cambiar Privacidad */}
-      <Modal
+      <RNModal
         visible={!!selectedRec}
         transparent={true}
         animationType="slide"
@@ -157,13 +293,17 @@ export default function Recommendations() {
             {selectedRec && (
               <>
                 <View style={styles.modalHeaderInfo}>
-                  <View style={[styles.modalPoster, styles.posterPlaceholder]}>
-                    <Ionicons name="image-outline" size={28} color={COLORS.MUTED_FOREGROUND} />
-                  </View>
+                  {renderPoster(selectedRec, styles.modalPoster)}
                   <View style={styles.modalTextInfo}>
-                    <Text style={styles.modalTitle} numberOfLines={2}>{selectedRec.title}</Text>
-                    <Text style={styles.modalSubtitle}>{selectedRec.tipo === "pelicula" ? "Película" : "Serie"}</Text>
-                    <Text style={styles.modalComment} numberOfLines={2}>{selectedRec.comentario}</Text>
+                    <Text style={styles.modalTitle} numberOfLines={2}>
+                      {tituloDe(selectedRec)}
+                    </Text>
+                    <Text style={styles.modalSubtitle}>
+                      {selectedRec.tipo === "pelicula" ? "Película" : "Serie"}
+                    </Text>
+                    <Text style={styles.modalComment} numberOfLines={2}>
+                      {selectedRec.comentario}
+                    </Text>
                   </View>
                 </View>
 
@@ -180,14 +320,42 @@ export default function Recommendations() {
                     <Button text="Cancelar" variant="secondary" onPress={handleCloseModal} />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Button text="Guardar" variant="primary" onPress={handleSave} />
+                    <Button
+                      text={guardando ? "Guardando..." : "Guardar"}
+                      variant="primary"
+                      disabled={guardando}
+                      onPress={handleSave}
+                    />
                   </View>
                 </View>
               </>
             )}
           </View>
         </View>
+      </RNModal>
+
+      {/* Confirmación de borrado */}
+      <Modal
+        visible={recAEliminar !== null}
+        title="¿Eliminar recomendación?"
+        onClose={() => setRecAEliminar(null)}
+        confirmText="Eliminar"
+        destructive
+        onConfirm={handleEliminar}
+      >
+        <Text style={styles.modalComment}>
+          Se quitará de los muros y perfiles. Las listas de quienes la guardaron
+          no se modifican.
+        </Text>
       </Modal>
+
+      <Popup
+        visible={errorAccion !== null}
+        title="Atención"
+        message={errorAccion ?? undefined}
+        variant="error"
+        onClose={() => setErrorAccion(null)}
+      />
     </View>
   );
 }
@@ -227,9 +395,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacingVariables.PADDING_20,
     paddingTop: spacingVariables.PADDING_10,
     paddingBottom: spacingVariables.PADDING_80 + spacingVariables.PADDING_30,
+    flexGrow: 1,
   },
   listContainer: {
     gap: spacingVariables.PADDING_10,
+  },
+
+  emptyState: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: spacingVariables.PADDING_40,
+    paddingVertical: spacingVariables.PADDING_60,
+    gap: spacingVariables.PADDING_15,
+  },
+  emptyText: {
+    fontSize: fontSizes.FONT_SIZE_14,
+    fontFamily: fontFamilies.FONT_REGULAR,
+    color: COLORS.MUTED_FOREGROUND,
+    textAlign: "center",
   },
 
   /* Card */
@@ -274,19 +458,41 @@ const styles = StyleSheet.create({
     marginTop: 4,
     lineHeight: 18,
   },
+  statsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacingVariables.PADDING_15,
+    marginTop: 6,
+  },
+  stat: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  statText: {
+    fontSize: fontSizes.FONT_SIZE_12,
+    fontFamily: fontFamilies.FONT_MEDIUM,
+    color: COLORS.MUTED_FOREGROUND,
+  },
+  actionsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacingVariables.PADDING_10,
+    marginTop: 8,
+  },
   actionButton: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    marginTop: 8,
     paddingVertical: 6,
     paddingHorizontal: 10,
     borderRadius: radiusVariables.RADIUS_SM,
-    backgroundColor: "rgba(13, 148, 136, 0.1)",
+    backgroundColor: COLORS.MUTED,
     alignSelf: "flex-start",
   },
   actionButtonPressed: {
-    backgroundColor: "rgba(13, 148, 136, 0.2)",
+    backgroundColor: COLORS.INPUT,
   },
   actionButtonText: {
     fontSize: fontSizes.FONT_SIZE_12,
@@ -298,10 +504,14 @@ const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
     justifyContent: "flex-end",
-    backgroundColor: "rgba(0,0,0,0.5)",
+    backgroundColor: COLORS.OVERLAY,
   },
   modalBackdrop: {
-    ...StyleSheet.absoluteFillObject,
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
   modalContent: {
     backgroundColor: COLORS.BACKGROUND,
@@ -344,7 +554,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   modalComment: {
-    fontSize: fontSizes.FONT_SIZE_13,
+    fontSize: fontSizes.FONT_SIZE_14,
     fontFamily: fontFamilies.FONT_REGULAR,
     color: COLORS.MUTED_FOREGROUND,
     lineHeight: 18,

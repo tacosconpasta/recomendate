@@ -171,15 +171,17 @@ export default function Perfil() {
             )}
           </View>
 
+          {/* "Enviadas" y no "mis recomendaciones": lo que el usuario le ha
+              recomendado a otros, para no confundirlo con las que recibe. */}
           <View style={styles.section}>
             <Pressable style={styles.sectionHeader} onPress={() => router.push("/perfil/recommendations")}>
-              <Text style={styles.sectionTitle}>Mis recomendaciones</Text>
+              <Text style={styles.sectionTitle}>Recomendaciones enviadas</Text>
               <Ionicons name="chevron-forward" size={20} color={COLORS.MUTED_FOREGROUND} />
             </Pressable>
             <Text style={styles.placeholderText}>
               {perfil.recomendacionesCount > 0
-                ? `Has publicado ${perfil.recomendacionesCount} recomendación(es).`
-                : "Aún no has publicado recomendaciones."}
+                ? `Has enviado ${perfil.recomendacionesCount} recomendación(es) a otras personas.`
+                : "Aún no le has recomendado nada a nadie."}
             </Text>
           </View>
 

@@ -1,222 +1,405 @@
-import { StatusBar } from "expo-status-bar";
-import React, { useState } from "react";
-import { ScrollView, StyleSheet, Text, View, Pressable, Modal, Image } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useFocusEffect, useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import React, { useCallback, useState } from "react";
+import {
+  ActivityIndicator,
+  FlatList,
+  Image,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ListItemCard, Button, SearchBar } from "../../../components";
+import { BuscadorContenidoModal, Modal, Popup } from "../../../components";
+import { ApiError } from "../../../lib/api/client";
+import {
+  actualizarEstadoLista,
+  agregarALista,
+  eliminarDeLista,
+  EntradaListaResponse,
+  EstadoLista,
+  obtenerLista,
+} from "../../../lib/api/listas";
+import { useContenidoTmdb } from "../../../lib/tmdb";
 import { COLORS } from "../../../styles/variables/colors";
 import { fontFamilies } from "../../../styles/variables/fonts";
 import { fontSizes } from "../../../styles/variables/fontSize";
-import { spacingVariables } from "../../../styles/variables/spacing";
 import { radiusVariables } from "../../../styles/variables/radius";
+import { spacingVariables } from "../../../styles/variables/spacing";
 
-type ItemType = {
-  id: string;
-  imageUrl: string;
-  title: string;
-  status: string;
-  recommendedBy: string;
-};
+// Tamaño de página de la lista (scroll infinito con hasMore).
+const PAGE = 15;
 
-// Mock Data
-const PENDIENTES: ItemType[] = [
-  {
-    id: "1",
-    imageUrl: "",
-    title: "The Shawshank Redemption",
-    status: "Pendiente",
-    recommendedBy: "Carlos Ruiz",
-  },
-  {
-    id: "2",
-    imageUrl: "",
-    title: "The Godfather",
-    status: "Pendiente",
-    recommendedBy: "María González",
-  }
+// El estado de una entrada solo puede ser 'pendiente' o 'vista' (restricción
+// de listas_usuarios); cada pestaña muestra uno de los dos.
+const TABS: { valor: EstadoLista; etiqueta: string; icono: string }[] = [
+  { valor: "pendiente", etiqueta: "Pendientes", icono: "time-outline" },
+  { valor: "vista", etiqueta: "Vistas", icono: "checkmark-done-outline" },
 ];
 
-const VISTAS: ItemType[] = [
-  {
-    id: "3",
-    imageUrl: "",
-    title: "Spider-Man: Into the Spider-Verse",
-    status: "Vista",
-    recommendedBy: "Juan Pérez",
-  }
-];
+// Tarjeta de una entrada de la lista. Sigue la plantilla visual de las
+// tarjetas del muro: portada y título resueltos contra TMDB, acciones a la
+// izquierda y la firma de quien la recomendó en gris y cursiva a la derecha.
+function EntradaCard({
+  entrada,
+  onPress,
+  onToggleEstado,
+  onEliminar,
+  onPressUsuario,
+}: {
+  entrada: EntradaListaResponse;
+  onPress?: () => void;
+  onToggleEstado: () => void;
+  onEliminar: () => void;
+  onPressUsuario: (nombreUsuario: string) => void;
+}) {
+  const contenido = useContenidoTmdb(entrada.tmdbId, entrada.tipo);
 
-const RECOMENDADAS: ItemType[] = [
-  {
-    id: "4",
-    imageUrl: "",
-    title: "The Lord of the Rings: The Return of the King",
-    status: "Recomendada",
-    recommendedBy: "Tú",
-  }
-];
+  const tipoLabel = entrada.tipo === "pelicula" ? "Película" : "Serie";
+  const titulo = contenido?.titulo || tipoLabel;
+  const pendiente = entrada.estado === "pendiente";
 
-// El estado de una entrada de lista solo puede ser 'pendiente' o 'vista'
-// (restricción de `listas_usuarios`). "Recomendadas" no es un estado: son las
-// recomendaciones que el propio usuario publicó, por eso no se cambia su estado.
-const STATUS_OPTIONS = ["Pendiente", "Vista"];
-const TABS = ["Pendientes", "Vistas", "Recomendadas"];
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.card, pressed && onPress ? styles.cardPressed : null]}
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole="button"
+    >
+      <View style={styles.body}>
+        {contenido?.posterUrl ? (
+          <Image source={{ uri: contenido.posterUrl }} style={styles.poster} />
+        ) : (
+          <View style={[styles.poster, styles.posterPlaceholder]}>
+            <Ionicons name="film-outline" size={24} color={COLORS.MUTED_FOREGROUND} />
+          </View>
+        )}
 
+        <View style={styles.info}>
+          <Text style={styles.titulo} numberOfLines={2}>{titulo}</Text>
+          <Text style={styles.tipo}>
+            {tipoLabel}
+            {contenido?.anio ? ` · ${contenido.anio}` : ""}
+          </Text>
+
+          <View style={[styles.estadoChip, !pendiente && styles.estadoChipVista]}>
+            <Ionicons
+              name={pendiente ? "time-outline" : "checkmark-done-outline"}
+              size={12}
+              color={pendiente ? COLORS.MUTED_FOREGROUND : COLORS.SUCCESS}
+            />
+            <Text style={[styles.estadoChipText, !pendiente && styles.estadoChipTextVista]}>
+              {pendiente ? "Pendiente" : "Vista"}
+            </Text>
+          </View>
+        </View>
+      </View>
+
+      <View style={styles.footer}>
+        <Pressable
+          style={styles.accion}
+          onPress={onToggleEstado}
+          hitSlop={8}
+          accessibilityRole="button"
+        >
+          <Ionicons
+            name={pendiente ? "checkmark-circle-outline" : "arrow-undo-outline"}
+            size={18}
+            color={COLORS.PRIMARY}
+          />
+          <Text style={styles.accionText}>
+            {pendiente ? "Marcar vista" : "Volver a pendiente"}
+          </Text>
+        </Pressable>
+
+        <Pressable onPress={onEliminar} hitSlop={8} accessibilityRole="button">
+          <Ionicons name="trash-outline" size={17} color={COLORS.DESTRUCTIVE} />
+        </Pressable>
+
+        <View style={styles.espaciador} />
+
+        {entrada.recomendadaPor && (
+          <Pressable
+            onPress={() => onPressUsuario(entrada.recomendadaPor!.nombreUsuario)}
+            hitSlop={8}
+            accessibilityRole="button"
+          >
+            <Text style={styles.firma} numberOfLines={1}>
+              - {entrada.recomendadaPor.nombre} {entrada.recomendadaPor.apellido}
+            </Text>
+          </Pressable>
+        )}
+      </View>
+    </Pressable>
+  );
+}
+
+// Lista personal del usuario: lo pendiente por ver y lo ya visto. Las entradas
+// llegan desde las recomendaciones (botón de guardar) o a mano con el "+".
 export default function Listas() {
+  const router = useRouter();
 
-  const [activeTab, setActiveTab] = useState<string>("Pendientes");
-  const [selectedItem, setSelectedItem] = useState<ItemType | null>(null);
-  const [newStatus, setNewStatus] = useState<string>("");
-  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [tab, setTab] = useState<EstadoLista>("pendiente");
+  const [entradas, setEntradas] = useState<EntradaListaResponse[]>([]);
+  const [cargando, setCargando] = useState(true);
+  const [refrescando, setRefrescando] = useState(false);
+  const [cargandoMas, setCargandoMas] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [errorCarga, setErrorCarga] = useState<string | null>(null);
+  const [errorAccion, setErrorAccion] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
 
-  const handleOpenModal = (item: ItemType) => {
-    setSelectedItem(item);
-    setNewStatus(item.status);
+  const [modalAgregar, setModalAgregar] = useState(false);
+  const [entradaAEliminar, setEntradaAEliminar] = useState<EntradaListaResponse | null>(null);
+
+  const cargar = useCallback(async (destino: EstadoLista, refrescar = false) => {
+    if (refrescar) setRefrescando(true);
+    else setCargando(true);
+    setErrorCarga(null);
+
+    try {
+      const pagina = await obtenerLista(destino, PAGE, 0);
+      setEntradas(pagina.items);
+      setHasMore(pagina.hasMore);
+    } catch (e) {
+      setErrorCarga(e instanceof ApiError ? e.message : "No se pudo cargar tu lista.");
+    } finally {
+      setCargando(false);
+      setRefrescando(false);
+    }
+  }, []);
+
+  // Recargar al volver a la pestaña: se pudo guardar algo desde el detalle de
+  // una recomendación.
+  useFocusEffect(
+    useCallback(() => {
+      cargar(tab);
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [cargar]),
+  );
+
+  const cambiarTab = (destino: EstadoLista) => {
+    if (destino === tab) return;
+    setTab(destino);
+    setEntradas([]);
+    cargar(destino);
   };
 
-  const handleCloseModal = () => {
-    setSelectedItem(null);
+  const cargarMas = async () => {
+    if (!hasMore || cargandoMas || cargando) return;
+
+    setCargandoMas(true);
+    try {
+      const pagina = await obtenerLista(tab, PAGE, entradas.length);
+      setEntradas((prev) => [...prev, ...pagina.items]);
+      setHasMore(pagina.hasMore);
+    } catch {
+      // El scroll infinito reintenta al volver a llegar al final.
+    } finally {
+      setCargandoMas(false);
+    }
   };
 
-  const handleSaveStatus = () => {
-    console.log(`Guardar ${selectedItem?.title} como ${newStatus}`);
-    handleCloseModal();
+  // Cambiar el estado mueve la entrada a la otra pestaña: se quita de la
+  // actual de inmediato y se revierte si el servidor falla.
+  const alternarEstado = async (entrada: EntradaListaResponse) => {
+    const nuevoEstado: EstadoLista = entrada.estado === "pendiente" ? "vista" : "pendiente";
+
+    setEntradas((prev) =>
+      prev.filter((e) => !(e.tmdbId === entrada.tmdbId && e.tipo === entrada.tipo)),
+    );
+
+    try {
+      await actualizarEstadoLista(entrada.tipo, entrada.tmdbId, nuevoEstado);
+    } catch (e) {
+      setEntradas((prev) => [entrada, ...prev]);
+      setErrorAccion(e instanceof ApiError ? e.message : "No se pudo cambiar el estado.");
+    }
   };
 
-  const rawList = activeTab === "Pendientes" ? PENDIENTES : activeTab === "Vistas" ? VISTAS : RECOMENDADAS;
-  const currentList = searchQuery.trim()
-    ? rawList.filter(item => item.title.toLowerCase().includes(searchQuery.toLowerCase()))
-    : rawList;
+  const eliminar = async () => {
+    const objetivo = entradaAEliminar;
+    if (!objetivo) return;
+
+    setEntradaAEliminar(null);
+    try {
+      await eliminarDeLista(objetivo.tipo, objetivo.tmdbId);
+      setEntradas((prev) =>
+        prev.filter((e) => !(e.tmdbId === objetivo.tmdbId && e.tipo === objetivo.tipo)),
+      );
+    } catch (e) {
+      setErrorAccion(e instanceof ApiError ? e.message : "No se pudo eliminar de la lista.");
+    }
+  };
+
+  const agregar = async (tmdbId: number, tipo: EntradaListaResponse["tipo"]) => {
+    setModalAgregar(false);
+    try {
+      const entrada = await agregarALista({ tmdbId, tipo });
+      // Las entradas nuevas nacen pendientes; solo se insertan si es la
+      // pestaña visible.
+      if (tab === "pendiente") setEntradas((prev) => [entrada, ...prev]);
+      setAviso("Agregado a tu lista.");
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) setAviso("Ya está en tu lista.");
+      else setErrorAccion(e instanceof ApiError ? e.message : "No se pudo agregar a la lista.");
+    }
+  };
+
+  const renderVacio = () => {
+    if (cargando) {
+      return (
+        <View style={styles.emptyState}>
+          <ActivityIndicator color={COLORS.PRIMARY} />
+        </View>
+      );
+    }
+
+    if (errorCarga) {
+      return (
+        <View style={styles.emptyState}>
+          <Ionicons name="cloud-offline-outline" size={44} color={COLORS.MUTED_FOREGROUND} />
+          <Text style={styles.emptyText}>{errorCarga}</Text>
+        </View>
+      );
+    }
+
+    return (
+      <View style={styles.emptyState}>
+        <Ionicons
+          name={tab === "pendiente" ? "bookmark-outline" : "checkmark-done-outline"}
+          size={44}
+          color={COLORS.MUTED_FOREGROUND}
+        />
+        <Text style={styles.emptyText}>
+          {tab === "pendiente"
+            ? "Todavía no tienes nada pendiente. Guarda contenidos desde las recomendaciones o con el botón +."
+            : "Aún no has marcado nada como visto."}
+        </Text>
+      </View>
+    );
+  };
 
   return (
     <View style={styles.screen}>
       <StatusBar style="dark" />
 
       <SafeAreaView style={styles.flex}>
-        {/* Header y Pestañas */}
-        <View style={styles.headerContainer}>
-          <View style={styles.titleRow}>
-            <Text style={styles.title}>Mis listas</Text>
-          </View>
-
-          <ScrollView 
-            horizontal 
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.tabsContainer}
-          >
-            {TABS.map(tab => (
-              <Button
-                key={tab}
-                text={tab}
-                variant={activeTab === tab ? "primary" : "ghost"}
-                size="small"
-                onPress={() => setActiveTab(tab)}
-                style={activeTab !== tab ? styles.tabButtonInactive : undefined}
-              />
-            ))}
-          </ScrollView>
-
-          <View style={styles.searchContainer}>
-            <SearchBar
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              placeholder="Buscar en mis listas..."
-            />
-          </View>
-        </View>
-
-        {/* Lista de Contenido Dinámica */}
-        <ScrollView
+        <FlatList
+          data={entradas}
+          keyExtractor={(item) => `${item.tipo}:${item.tmdbId}`}
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
-        >
-          <View style={styles.listContainer}>
-            {currentList.map((item) => (
-              <ListItemCard
-                key={item.id}
-                imageUrl={item.imageUrl}
-                title={item.title}
-                status={item.status}
-                recommendedBy={item.recommendedBy}
-                onChangeStatus={
-                  activeTab === "Recomendadas"
-                    ? undefined
-                    : () => handleOpenModal(item)
-                }
-              />
-            ))}
-          </View>
-        </ScrollView>
+          refreshControl={
+            <RefreshControl
+              refreshing={refrescando}
+              onRefresh={() => cargar(tab, true)}
+              tintColor={COLORS.PRIMARY}
+            />
+          }
+          onEndReached={cargarMas}
+          onEndReachedThreshold={0.4}
+          ListHeaderComponent={
+            <View style={styles.headerBlock}>
+              <View style={styles.titleRow}>
+                <Text style={styles.title}>Mis listas</Text>
+                <Pressable
+                  onPress={() => setModalAgregar(true)}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Agregar contenido a la lista"
+                >
+                  <Ionicons name="add-circle-outline" size={28} color={COLORS.PRIMARY} />
+                </Pressable>
+              </View>
+
+              <View style={styles.tabsRow}>
+                {TABS.map((t) => {
+                  const activa = tab === t.valor;
+                  return (
+                    <Pressable
+                      key={t.valor}
+                      style={[styles.tabBtn, activa && styles.tabBtnActiva]}
+                      onPress={() => cambiarTab(t.valor)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: activa }}
+                    >
+                      <Ionicons
+                        name={t.icono as any}
+                        size={15}
+                        color={activa ? COLORS.PRIMARY : COLORS.MUTED_FOREGROUND}
+                      />
+                      <Text style={[styles.tabText, activa && styles.tabTextActiva]}>
+                        {t.etiqueta}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          }
+          ListEmptyComponent={renderVacio()}
+          ListFooterComponent={
+            cargandoMas ? (
+              <ActivityIndicator color={COLORS.PRIMARY} style={styles.footerLoader} />
+            ) : null
+          }
+          renderItem={({ item }) => (
+            <EntradaCard
+              entrada={item}
+              onPress={
+                item.recomendacionOrigenId !== null
+                  ? () => router.push(`/recomendacion/${item.recomendacionOrigenId}`)
+                  : undefined
+              }
+              onToggleEstado={() => alternarEstado(item)}
+              onEliminar={() => setEntradaAEliminar(item)}
+              onPressUsuario={(nombreUsuario) => router.push(`/usuario/${nombreUsuario}`)}
+            />
+          )}
+        />
       </SafeAreaView>
 
-      {/* Modal Inferior para Cambiar Estado */}
+      {/* Búsqueda de contenido en TMDB (componente compartido con Crear) */}
+      <BuscadorContenidoModal
+        visible={modalAgregar}
+        onClose={() => setModalAgregar(false)}
+        onSelect={(contenido) => agregar(contenido.tmdbId, contenido.tipo)}
+      />
+
+      {/* Confirmación de borrado */}
       <Modal
-        visible={!!selectedItem}
-        transparent={true}
-        animationType="slide"
-        onRequestClose={handleCloseModal}
+        visible={entradaAEliminar !== null}
+        title="¿Quitar de tu lista?"
+        onClose={() => setEntradaAEliminar(null)}
+        confirmText="Quitar"
+        destructive
+        onConfirm={eliminar}
       >
-        <View style={styles.modalOverlay}>
-          <Pressable style={styles.modalBackdrop} onPress={handleCloseModal} />
-          
-          <View style={styles.modalContent}>
-            {selectedItem && (
-              <>
-                <View style={styles.modalHeaderInfo}>
-                  {selectedItem.imageUrl ? (
-                    <Image source={{ uri: selectedItem.imageUrl }} style={styles.modalPoster} />
-                  ) : (
-                    <View style={[styles.modalPoster, styles.modalPosterPlaceholder]}>
-                      <Ionicons name="image-outline" size={28} color="#999" />
-                    </View>
-                  )}
-                  <View style={styles.modalTextInfo}>
-                    <Text style={styles.modalTitle} numberOfLines={2}>{selectedItem.title}</Text>
-                    <Text style={styles.modalRecommended}>
-                      Recomendado por: <Text style={{ fontFamily: fontFamilies.FONT_BOLD }}>{selectedItem.recommendedBy}</Text>
-                    </Text>
-                  </View>
-                </View>
-
-                <Text style={styles.carouselLabel}>Selecciona el nuevo estado:</Text>
-                
-                <View>
-                  <ScrollView 
-                    horizontal 
-                    showsHorizontalScrollIndicator={false} 
-                    contentContainerStyle={styles.carouselContainer}
-                  >
-                    {STATUS_OPTIONS.map((status) => {
-                      const isSelected = newStatus === status;
-                      return (
-                        <Pressable
-                          key={status}
-                          style={[styles.carouselItem, isSelected && styles.carouselItemActive]}
-                          onPress={() => setNewStatus(status)}
-                        >
-                          <Text style={[styles.carouselItemText, isSelected && styles.carouselItemTextActive]}>
-                            {status}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </ScrollView>
-                </View>
-
-                <View style={styles.modalFooter}>
-                  <View style={{ flex: 1 }}>
-                    <Button text="Cancelar" variant="secondary" onPress={handleCloseModal} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Button text="Guardar" variant="primary" onPress={handleSaveStatus} />
-                  </View>
-                </View>
-              </>
-            )}
-          </View>
-        </View>
+        <Text style={styles.modalText}>
+          Podrás volver a agregarlo cuando quieras.
+        </Text>
       </Modal>
 
+      <Popup
+        visible={aviso !== null}
+        title="Listo"
+        message={aviso ?? undefined}
+        variant="success"
+        autoHideMs={2000}
+        onClose={() => setAviso(null)}
+      />
+
+      <Popup
+        visible={errorAccion !== null}
+        title="Atención"
+        message={errorAccion ?? undefined}
+        variant="error"
+        onClose={() => setErrorAccion(null)}
+      />
     </View>
   );
 }
@@ -231,19 +414,24 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 
-  headerContainer: {
+  content: {
+    paddingHorizontal: spacingVariables.PADDING_20,
     paddingTop: spacingVariables.PADDING_10,
-    paddingBottom: spacingVariables.PADDING_10,
-    backgroundColor: COLORS.BACKGROUND,
-    zIndex: 10,
+    //Espacio para que el TabBar flotante no tape el contenido
+    paddingBottom: spacingVariables.PADDING_80 + spacingVariables.PADDING_30,
+    gap: spacingVariables.PADDING_10,
+    flexGrow: 1,
+  },
+
+  headerBlock: {
+    gap: spacingVariables.PADDING_15,
+    marginBottom: spacingVariables.PADDING_5,
   },
 
   titleRow: {
-    flexDirection: 'row', 
-    justifyContent: 'space-between', 
-    alignItems: 'center',
-    paddingHorizontal: spacingVariables.PADDING_20,
-    marginBottom: spacingVariables.PADDING_15,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
 
   title: {
@@ -252,111 +440,170 @@ const styles = StyleSheet.create({
     color: COLORS.FOREGROUND,
   },
 
-  tabsContainer: {
-    paddingHorizontal: spacingVariables.PADDING_20,
-    gap: spacingVariables.PADDING_10,
-  },
-
-  tabButtonInactive: {
+  tabsRow: {
+    flexDirection: "row",
     backgroundColor: COLORS.MUTED,
-  },
-
-  searchContainer: {
-    paddingHorizontal: spacingVariables.PADDING_20,
-    marginTop: spacingVariables.PADDING_10,
-  },
-
-  content: {
-    paddingHorizontal: spacingVariables.PADDING_20,
-    paddingTop: spacingVariables.PADDING_10,
-    paddingBottom: spacingVariables.PADDING_80 + spacingVariables.PADDING_30,
-  },
-
-  listContainer: {
-    gap: spacingVariables.PADDING_10,
-  },
-
-  /* MODAL STYLES */
-  modalOverlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.5)',
-  },
-  modalBackdrop: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  modalContent: {
-    backgroundColor: COLORS.BACKGROUND,
-    borderTopLeftRadius: radiusVariables.RADIUS_XL,
-    borderTopRightRadius: radiusVariables.RADIUS_XL,
-    padding: spacingVariables.PADDING_20,
-    paddingBottom: spacingVariables.PADDING_40, // safe area padding
-    elevation: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -5 },
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-  },
-  modalHeaderInfo: {
-    flexDirection: 'row',
-    gap: spacingVariables.PADDING_15,
-    marginBottom: spacingVariables.PADDING_20,
-  },
-  modalPoster: {
-    width: 70,
-    height: 100,
-    borderRadius: radiusVariables.RADIUS_SM,
-    backgroundColor: COLORS.MUTED,
-  },
-  modalTextInfo: {
-    flex: 1,
-    justifyContent: 'center',
-  },
-  modalTitle: {
-    fontSize: fontSizes.FONT_SIZE_18,
-    fontFamily: fontFamilies.FONT_BOLD,
-    color: COLORS.FOREGROUND,
-    marginBottom: 8,
-  },
-  modalRecommended: {
-    fontSize: fontSizes.FONT_SIZE_14,
-    fontFamily: fontFamilies.FONT_REGULAR,
-    color: COLORS.MUTED_FOREGROUND,
-  },
-  carouselLabel: {
-    fontSize: fontSizes.FONT_SIZE_16,
-    fontFamily: fontFamilies.FONT_SEMIBOLD,
-    color: COLORS.FOREGROUND,
-    marginBottom: spacingVariables.PADDING_15,
-  },
-  carouselContainer: {
-    gap: spacingVariables.PADDING_10,
-    paddingBottom: spacingVariables.PADDING_10,
-  },
-  carouselItem: {
-    paddingHorizontal: spacingVariables.PADDING_20,
-    paddingVertical: spacingVariables.PADDING_10,
     borderRadius: radiusVariables.RADIUS_LG,
-    backgroundColor: COLORS.MUTED,
+    padding: 3,
+    gap: 3,
+  },
+
+  tabBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: spacingVariables.PADDING_10,
+    borderRadius: radiusVariables.RADIUS_MD,
+  },
+
+  tabBtnActiva: {
+    backgroundColor: COLORS.BACKGROUND,
     borderWidth: 1,
-    borderColor: 'transparent',
+    borderColor: COLORS.BORDER,
   },
-  carouselItemActive: {
-    backgroundColor: 'rgba(13, 148, 136, 0.1)',
-    borderColor: COLORS.PRIMARY,
-  },
-  carouselItemText: {
+
+  tabText: {
     fontSize: fontSizes.FONT_SIZE_14,
     fontFamily: fontFamilies.FONT_MEDIUM,
     color: COLORS.MUTED_FOREGROUND,
   },
-  carouselItemTextActive: {
+
+  tabTextActiva: {
     color: COLORS.PRIMARY,
-    fontFamily: fontFamilies.FONT_BOLD,
+    fontFamily: fontFamilies.FONT_SEMIBOLD,
   },
-  modalFooter: {
-    flexDirection: 'row',
+
+  emptyState: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: spacingVariables.PADDING_40,
+    paddingVertical: spacingVariables.PADDING_60,
+    gap: spacingVariables.PADDING_15,
+  },
+
+  emptyText: {
+    fontSize: fontSizes.FONT_SIZE_14,
+    fontFamily: fontFamilies.FONT_REGULAR,
+    color: COLORS.MUTED_FOREGROUND,
+    textAlign: "center",
+  },
+
+  footerLoader: {
+    marginTop: spacingVariables.PADDING_10,
+  },
+
+  modalText: {
+    fontSize: fontSizes.FONT_SIZE_14,
+    fontFamily: fontFamilies.FONT_REGULAR,
+    color: COLORS.MUTED_FOREGROUND,
+  },
+
+  /* Tarjeta (plantilla visual de las tarjetas del muro) */
+  card: {
+    backgroundColor: COLORS.BACKGROUND,
+    borderWidth: 1,
+    borderColor: COLORS.BORDER,
+    borderRadius: radiusVariables.RADIUS_LG,
+    padding: spacingVariables.PADDING_15,
     gap: spacingVariables.PADDING_10,
-    marginTop: spacingVariables.PADDING_20,
-  }
+  },
+
+  cardPressed: {
+    backgroundColor: COLORS.MUTED,
+  },
+
+  body: {
+    flexDirection: "row",
+    gap: spacingVariables.PADDING_15,
+  },
+
+  poster: {
+    width: 70,
+    height: 105,
+    borderRadius: radiusVariables.RADIUS_SM,
+    backgroundColor: COLORS.MUTED,
+  },
+
+  posterPlaceholder: {
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  info: {
+    flex: 1,
+  },
+
+  titulo: {
+    fontSize: fontSizes.FONT_SIZE_16,
+    fontFamily: fontFamilies.FONT_BOLD,
+    color: COLORS.FOREGROUND,
+  },
+
+  tipo: {
+    fontSize: fontSizes.FONT_SIZE_12,
+    fontFamily: fontFamilies.FONT_SEMIBOLD,
+    color: COLORS.MUTED_FOREGROUND,
+    textTransform: "uppercase",
+    marginTop: 2,
+  },
+
+  estadoChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    alignSelf: "flex-start",
+    backgroundColor: COLORS.MUTED,
+    borderRadius: radiusVariables.RADIUS_FULL,
+    paddingHorizontal: spacingVariables.PADDING_10,
+    paddingVertical: 4,
+    marginTop: spacingVariables.PADDING_10,
+  },
+
+  estadoChipVista: {
+    backgroundColor: "rgba(22, 163, 74, 0.1)",
+  },
+
+  estadoChipText: {
+    fontSize: fontSizes.FONT_SIZE_12,
+    fontFamily: fontFamilies.FONT_MEDIUM,
+    color: COLORS.MUTED_FOREGROUND,
+  },
+
+  estadoChipTextVista: {
+    color: COLORS.SUCCESS,
+  },
+
+  footer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacingVariables.PADDING_20,
+  },
+
+  accion: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+
+  accionText: {
+    fontSize: fontSizes.FONT_SIZE_14,
+    fontFamily: fontFamilies.FONT_MEDIUM,
+    color: COLORS.PRIMARY,
+  },
+
+  espaciador: {
+    flex: 1,
+  },
+
+  //Firma de quien recomendó, igual que en las tarjetas del muro
+  firma: {
+    fontSize: fontSizes.FONT_SIZE_12,
+    fontFamily: fontFamilies.FONT_REGULAR,
+    fontStyle: "italic",
+    color: COLORS.MUTED_FOREGROUND,
+    maxWidth: 140,
+  },
 });
