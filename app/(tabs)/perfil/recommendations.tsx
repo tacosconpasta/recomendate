@@ -20,10 +20,10 @@ type RecType = {
   created_at: string;
 };
 
-const PRIVACY_OPTIONS = [
-  { label: "Público", value: "publico" },
-  { label: "Solo amigos", value: "solo_amigos" },
-  { label: "Privado", value: "privado" },
+// Visibilidad real de una recomendación (columna `visibilidad`): solo dos modos.
+const VISIBILITY_OPTIONS = [
+  { label: "Mis seguidores", value: "seguidores" },
+  { label: "Solo destinatarios", value: "solo_destinatarios" },
 ];
 
 const MOCK_RECS: RecType[] = [
@@ -48,7 +48,7 @@ const MOCK_RECS: RecType[] = [
     title: "Breaking Bad",
     tipo: "serie",
     comentario: "Obra maestra absoluta de principio a fin.",
-    visibilidad: "publico",
+    visibilidad: "seguidores",
     created_at: "2026-07-05T09:00:00Z",
   },
 ];
@@ -80,9 +80,8 @@ export default function Recommendations() {
 
   const getVisibilityLabel = (v: string) => {
     switch (v) {
-      case "seguidores": return "Solo amigos";
-      case "solo_destinatarios": return "Privado";
-      case "publico": return "Público";
+      case "seguidores": return "Seguidores";
+      case "solo_destinatarios": return "Solo destinatarios";
       default: return v;
     }
   };
@@ -168,11 +167,11 @@ export default function Recommendations() {
                   </View>
                 </View>
 
-                <Text style={styles.privacyLabel}>Privacidad:</Text>
+                <Text style={styles.privacyLabel}>Visibilidad:</Text>
 
                 <RadioGroup
-                  options={PRIVACY_OPTIONS}
-                  value={newVisibility === "seguidores" ? "solo_amigos" : newVisibility === "solo_destinatarios" ? "privado" : newVisibility}
+                  options={VISIBILITY_OPTIONS}
+                  value={newVisibility}
                   onChange={setNewVisibility}
                 />
 

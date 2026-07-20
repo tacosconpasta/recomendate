@@ -2,17 +2,17 @@ import { StatusBar } from "expo-status-bar";
 import React, { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Button, SearchBar } from "../../../components";
+import { SearchBar } from "../../../components";
 import { COLORS } from "../../../styles/variables/colors";
 import { fontFamilies } from "../../../styles/variables/fonts";
 import { fontSizes } from "../../../styles/variables/fontSize";
 import { spacingVariables } from "../../../styles/variables/spacing";
 
-type SearchMode = "contenido" | "personas";
-
-//Búsqueda con dos pestañas: contenido (películas y series) y personas.
+// Búsqueda de personas. La búsqueda de contenido (películas y series) vive en
+// Crear, porque el único motivo para buscar un título es recomendarlo. Aquí solo
+// se buscan usuarios a quienes seguir: las cuentas son públicas y seguir es una
+// acción directa, sin solicitudes ni aprobaciones.
 export default function Buscar() {
-  const [mode, setMode] = useState<SearchMode>("contenido");
   const [query, setQuery] = useState("");
 
   return (
@@ -21,47 +21,20 @@ export default function Buscar() {
 
       <SafeAreaView style={styles.flex}>
         <View style={styles.content}>
-          <Text style={styles.title}>Buscar</Text>
+          <Text style={styles.title}>Buscar personas</Text>
 
           <SearchBar
             value={query}
             onChangeText={setQuery}
-            placeholder={
-              mode === "contenido"
-                ? "Buscar películas y series..."
-                : "Buscar personas..."
-            }
+            placeholder="Buscar por nombre o usuario..."
           />
 
-          <View style={styles.tabsRow}>
-            <Button
-              text="Contenido"
-              size="small"
-              variant={mode === "contenido" ? "primary" : "outline"}
-              onPress={() => setMode("contenido")}
-              style={styles.tabButton}
-            />
-            <Button
-              text="Personas"
-              size="small"
-              variant={mode === "personas" ? "primary" : "outline"}
-              onPress={() => setMode("personas")}
-              style={styles.tabButton}
-            />
-          </View>
-
           <ScrollView showsVerticalScrollIndicator={false}>
-            {mode === "contenido" ? (
-              <Text style={styles.placeholderText}>
-                Aquí se mostrarán los resultados de películas y series con sus
-                filtros básicos.
-              </Text>
-            ) : (
-              <Text style={styles.placeholderText}>
-                Aquí se mostrarán usuarios, solicitudes de amistad y la opción
-                de agregar personas a tu círculo.
-              </Text>
-            )}
+            <Text style={styles.placeholderText}>
+              Aquí aparecerán los usuarios que coincidan con tu búsqueda, cada
+              uno con su botón para seguir. Seguir es inmediato: no hay
+              solicitudes ni aprobaciones.
+            </Text>
           </ScrollView>
         </View>
       </SafeAreaView>
@@ -90,15 +63,6 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.FONT_SIZE_24,
     fontFamily: fontFamilies.FONT_BOLD,
     color: COLORS.FOREGROUND,
-  },
-
-  tabsRow: {
-    flexDirection: "row",
-    gap: spacingVariables.PADDING_10,
-  },
-
-  tabButton: {
-    flex: 1,
   },
 
   placeholderText: {

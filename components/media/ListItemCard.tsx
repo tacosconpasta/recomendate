@@ -12,7 +12,10 @@ export interface ListItemCardProps {
   title: string;
   status: string;
   recommendedBy: string;
-  onChangeStatus: () => void;
+  // Cuando se omite, la tarjeta muestra el estado como etiqueta fija en vez de
+  // un botón para cambiarlo (p. ej. recomendaciones propias, cuyo estado no es
+  // 'pendiente'/'vista').
+  onChangeStatus?: () => void;
 }
 
 export default function ListItemCard({ imageUrl, title, status, recommendedBy, onChangeStatus }: ListItemCardProps) {
@@ -35,13 +38,19 @@ export default function ListItemCard({ imageUrl, title, status, recommendedBy, o
 
         <View style={{ flex: 1 }} />
 
-        <Pressable 
-          style={({ pressed }) => [styles.actionButton, pressed && styles.actionButtonPressed]} 
-          onPress={onChangeStatus}
-        >
-          <Ionicons name="swap-horizontal" size={16} color={COLORS.PRIMARY} />
-          <Text style={styles.actionButtonText}>{status}</Text>
-        </Pressable>
+        {onChangeStatus ? (
+          <Pressable
+            style={({ pressed }) => [styles.actionButton, pressed && styles.actionButtonPressed]}
+            onPress={onChangeStatus}
+          >
+            <Ionicons name="swap-horizontal" size={16} color={COLORS.PRIMARY} />
+            <Text style={styles.actionButtonText}>{status}</Text>
+          </Pressable>
+        ) : (
+          <View style={styles.statusTag}>
+            <Text style={styles.actionButtonText}>{status}</Text>
+          </View>
+        )}
       </View>
     </View>
   );
@@ -98,6 +107,16 @@ const styles = StyleSheet.create({
   },
   actionButtonPressed: {
     backgroundColor: 'rgba(13, 148, 136, 0.2)',
+  },
+  statusTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: radiusVariables.RADIUS_SM,
+    backgroundColor: COLORS.MUTED,
+    alignSelf: 'flex-start',
   },
   actionButtonText: {
     fontSize: fontSizes.FONT_SIZE_12,

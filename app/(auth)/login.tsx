@@ -15,7 +15,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Button, Popup, TextField } from "../../components";
 import { API_BASE_URL } from "../../config/api";
 import { useAuth } from "../../lib/auth/AuthContext";
-import { AUTH_GUARD_ENABLED } from "../../lib/auth/AuthGuard";
+import { isSupabaseConfigured } from "../../lib/supabase";
 import { COLORS } from "../../styles/variables/colors";
 import { fontFamilies } from "../../styles/variables/fonts";
 import { fontSizes } from "../../styles/variables/fontSize";
@@ -111,20 +111,15 @@ export default function Login() {
   const handleSubmit = async () => {
     setError(null);
 
-    if (!AUTH_GUARD_ENABLED) {
-      router.replace("/(tabs)/inicio");
-      return;
-    }
-
     // Validar todos los campos antes de enviar
     if (!validateAllFields()) return;
 
     setIsLoading(true);
 
     try {
-      if (API_BASE_URL === "") {
+      if (API_BASE_URL === "" || !isSupabaseConfigured) {
         setError(
-          "La URL del servidor no está configurada localmente. Por favor, contactar a soporte."
+          "La configuración del servidor no está completa localmente. Por favor, contactar a soporte."
         );
         setIsLoading(false);
         return;
@@ -148,6 +143,7 @@ export default function Login() {
         await login(data.accessToken, data.refreshToken, {
           nombre: data.nombre,
           apellido: data.apellido,
+          nombreUsuario: data.nombreUsuario,
           email: data.email,
         });
 

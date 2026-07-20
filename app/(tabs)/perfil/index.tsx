@@ -1,10 +1,12 @@
-import { useRouter } from "expo-router";
-import { StatusBar } from "expo-status-bar";
-import React from "react";
-import { ScrollView, StyleSheet, Text, View, Pressable } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { Button, ProfilePicture } from "../../../components";
+import { useFocusEffect, useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import React, { useCallback, useState } from "react";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { Button, Modal, ProfilePicture } from "../../../components";
+import { ApiError } from "../../../lib/api/client";
+import { obtenerMiPerfil, obtenerSeguidos, PerfilResponse, UsuarioResumen } from "../../../lib/api/profile";
 import { useAuth } from "../../../lib/auth/AuthContext";
 import { COLORS } from "../../../styles/variables/colors";
 import { fontFamilies } from "../../../styles/variables/fonts";
@@ -15,41 +17,81 @@ import { spacingVariables } from "../../../styles/variables/spacing";
 const ORANGE = "#F06A35";
 const GRAY = "#8A8A8E";
 
-const MOCK_RECOMMENDATIONS = [
-  {
-    id: '101',
-    tmdb_id: 27205,
-    tipo: 'pelicula',
-    comentario: '¡Increíble de principio a fin! Te vuela la cabeza.',
-    visibilidad: 'seguidores',
-    created_at: '2026-07-15T10:00:00Z',
-    poster_url: ''
-  },
-  {
-    id: '102',
-    tmdb_id: 1399,
-    tipo: 'serie',
-    comentario: 'La mejor serie, aunque el final me decepcionó un poco.',
-    visibilidad: 'solo_destinatarios',
-    created_at: '2026-07-10T14:30:00Z',
-    poster_url: ''
-  }
-];
-
-// Perfil: datos personales, círculo, recomendaciones publicadas y sesión.
+// Perfil propio: datos personales y contadores desde GET /profile, más el
+// círculo (a quienes sigo) desde GET /profile/{usuario}/seguidos.
 export default function Perfil() {
   const router = useRouter();
-  const { user, logout } = useAuth();
+  const { logout } = useAuth();
 
-  const fullName = user ? `${user.nombre} ${user.apellido}` : undefined;
+  const [perfil, setPerfil] = useState<PerfilResponse | null>(null);
+  const [circulo, setCirculo] = useState<UsuarioResumen[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [confirmarCierre, setConfirmarCierre] = useState(false);
+
+  const cargar = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const p = await obtenerMiPerfil();
+      setPerfil(p);
+
+      // El círculo (a quienes sigo) es secundario: si falla, no bloquea el perfil.
+      try {
+        const seguidos = await obtenerSeguidos(p.nombreUsuario);
+        setCirculo(seguidos.items);
+      } catch {
+        setCirculo([]);
+      }
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "No se pudo cargar el perfil.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  // Recargar el perfil cada vez que la pantalla toma foco (p. ej. al volver de
+  // editar el perfil o cambiar la foto). Mientras recarga con un perfil ya
+  // cargado, se mantiene el contenido visible en lugar del spinner.
+  useFocusEffect(
+    useCallback(() => {
+      cargar();
+    }, [cargar]),
+  );
 
   const handleLogout = async () => {
+    setConfirmarCierre(false);
     await logout();
     if (router.canDismiss()) {
       router.dismissAll();
     }
     router.replace("/(auth)/login");
   };
+
+  if (loading && !perfil) {
+    return (
+      <View style={[styles.screen, styles.centered]}>
+        <ActivityIndicator size="large" color={COLORS.PRIMARY} />
+      </View>
+    );
+  }
+
+  if (!perfil) {
+    return (
+      <View style={[styles.screen, styles.centered]}>
+        <StatusBar style="dark" />
+        <Text style={styles.errorText}>{error ?? "No se pudo cargar el perfil."}</Text>
+        <Button
+          text="Reintentar"
+          variant="secondary"
+          size="small"
+          onPress={cargar}
+        />
+      </View>
+    );
+  }
+
+  const fullName = `${perfil.nombre} ${perfil.apellido}`;
 
   return (
     <View style={styles.screen}>
@@ -62,33 +104,46 @@ export default function Perfil() {
         >
           <View style={styles.topHeader}>
             <Text style={styles.headerTitle}>Perfil</Text>
+            <Pressable
+              onPress={() => setConfirmarCierre(true)}
+              style={styles.logoutButton}
+              accessibilityRole="button"
+              accessibilityLabel="Cerrar sesión"
+              hitSlop={8}
+            >
+              <Ionicons name="log-out-outline" size={24} color={COLORS.DESTRUCTIVE} />
+            </Pressable>
           </View>
 
           <View style={styles.center}>
             <Pressable style={styles.avatarContainer} onPress={() => router.push("/perfil/image")}>
               <View style={styles.avatarOuter}>
-                <ProfilePicture name={fullName} size={90} />
+                <ProfilePicture uri={perfil.fotoPerfilUrl} name={fullName} size={90} />
               </View>
               <View style={styles.editBadge}>
                 <Ionicons name="pencil" size={12} color="#FFF" />
               </View>
             </Pressable>
-            <Text style={styles.name}>{fullName ?? "Invitado"}</Text>
+            <Text style={styles.name}>{fullName}</Text>
+            <Text style={styles.username}>@{perfil.nombreUsuario}</Text>
+            {perfil.biografia ? (
+              <Text style={styles.bio}>{perfil.biografia}</Text>
+            ) : null}
           </View>
 
           <View style={styles.statsRow}>
             <View style={styles.statBox}>
-              <Text style={styles.statNum}>1,089</Text>
+              <Text style={styles.statNum}>{perfil.seguidoresCount}</Text>
               <Text style={styles.statLabel}>Seguidores</Text>
             </View>
             <View style={styles.divider} />
             <View style={styles.statBox}>
-              <Text style={styles.statNum}>275</Text>
+              <Text style={styles.statNum}>{perfil.seguidosCount}</Text>
               <Text style={styles.statLabel}>Seguidos</Text>
             </View>
             <View style={styles.divider} />
             <View style={styles.statBox}>
-              <Text style={styles.statNum}>10</Text>
+              <Text style={styles.statNum}>{perfil.recomendacionesCount}</Text>
               <Text style={styles.statLabel}>Recomendaciones</Text>
             </View>
           </View>
@@ -102,48 +157,48 @@ export default function Perfil() {
 
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Mi círculo</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.circleList}>
-              {[1, 2, 3, 4, 5].map(id => (
-                <View key={id} style={styles.circleItem}>
-                  <View style={styles.circlePlaceholder} />
-                </View>
-              ))}
-            </ScrollView>
+            {circulo.length > 0 ? (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.circleList}>
+                {circulo.map((u) => (
+                  <View key={u.id} style={styles.circleItem}>
+                    <ProfilePicture uri={u.fotoPerfilUrl} name={`${u.nombre} ${u.apellido}`} size={60} />
+                    <Text style={styles.circleName} numberOfLines={1}>{u.nombre}</Text>
+                  </View>
+                ))}
+              </ScrollView>
+            ) : (
+              <Text style={styles.placeholderText}>Aún no sigues a nadie.</Text>
+            )}
           </View>
 
           <View style={styles.section}>
             <Pressable style={styles.sectionHeader} onPress={() => router.push("/perfil/recommendations")}>
-              <Text style={styles.sectionTitle}>Últimas recomendaciones</Text>
+              <Text style={styles.sectionTitle}>Mis recomendaciones</Text>
               <Ionicons name="chevron-forward" size={20} color={COLORS.MUTED_FOREGROUND} />
             </Pressable>
-            <View style={styles.historyList}>
-              {MOCK_RECOMMENDATIONS.map(rec => (
-                <View key={rec.id} style={styles.historyCard}>
-                  <View style={[styles.historyPoster, styles.historyPosterPlaceholder]}>
-                    <Ionicons name="image-outline" size={28} color={COLORS.MUTED_FOREGROUND} />
-                  </View>
-                  <View style={styles.historyInfo}>
-                    <View style={styles.historyHeader}>
-                      <Text style={styles.historyType}>{rec.tipo === 'pelicula' ? 'Película' : 'Serie'}</Text>
-                      <Text style={styles.historyDate}>{new Date(rec.created_at).toLocaleDateString()}</Text>
-                    </View>
-                    <Text style={styles.historyComment} numberOfLines={3}>{rec.comentario}</Text>
-                    <Text style={styles.historyVisibility}>
-                      {rec.visibilidad === 'seguidores' ? '👁️ Seguidores' : '🔒 Solo destinatarios'}
-                    </Text>
-                  </View>
-                </View>
-              ))}
-            </View>
+            <Text style={styles.placeholderText}>
+              {perfil.recomendacionesCount > 0
+                ? `Has publicado ${perfil.recomendacionesCount} recomendación(es).`
+                : "Aún no has publicado recomendaciones."}
+            </Text>
           </View>
 
-          <Button
-            text="Cerrar sesión"
-            variant="outline"
-            onPress={handleLogout}
-          />
         </ScrollView>
       </SafeAreaView>
+
+      <Modal
+        visible={confirmarCierre}
+        title="¿Cerrar sesión?"
+        confirmText="Cerrar sesión"
+        cancelText="Cancelar"
+        destructive
+        onConfirm={handleLogout}
+        onClose={() => setConfirmarCierre(false)}
+      >
+        <Text style={styles.logoutModalText}>
+          Se cerrará tu sesión en este dispositivo.
+        </Text>
+      </Modal>
     </View>
   );
 }
@@ -152,6 +207,18 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: COLORS.BACKGROUND,
+  },
+  centered: {
+    justifyContent: "center",
+    alignItems: "center",
+    gap: spacingVariables.PADDING_15,
+    paddingHorizontal: spacingVariables.PADDING_20,
+  },
+  errorText: {
+    fontSize: fontSizes.FONT_SIZE_14,
+    fontFamily: fontFamilies.FONT_REGULAR,
+    color: COLORS.MUTED_FOREGROUND,
+    textAlign: "center",
   },
   flex: {
     flex: 1,
@@ -163,8 +230,18 @@ const styles = StyleSheet.create({
     gap: spacingVariables.PADDING_20,
   },
   topHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
     alignItems: "center",
     marginBottom: spacingVariables.PADDING_10,
+  },
+  logoutButton: {
+    padding: 4,
+  },
+  logoutModalText: {
+    fontSize: fontSizes.FONT_SIZE_14,
+    fontFamily: fontFamilies.FONT_REGULAR,
+    color: COLORS.MUTED_FOREGROUND,
   },
   headerTitle: {
     fontSize: 18,
@@ -201,6 +278,20 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.FONT_SIZE_20,
     fontFamily: fontFamilies.FONT_BOLD,
     color: COLORS.FOREGROUND,
+  },
+  username: {
+    fontSize: fontSizes.FONT_SIZE_14,
+    fontFamily: fontFamilies.FONT_MEDIUM,
+    color: COLORS.MUTED_FOREGROUND,
+    marginTop: 2,
+  },
+  bio: {
+    fontSize: fontSizes.FONT_SIZE_14,
+    fontFamily: fontFamilies.FONT_REGULAR,
+    color: COLORS.FOREGROUND,
+    textAlign: "center",
+    marginTop: spacingVariables.PADDING_10,
+    paddingHorizontal: spacingVariables.PADDING_10,
   },
   statsRow: {
     flexDirection: "row",
@@ -249,69 +340,18 @@ const styles = StyleSheet.create({
   },
   circleItem: {
     alignItems: "center",
-    width: 60,
+    width: 64,
+    gap: spacingVariables.PADDING_5,
   },
-  circlePlaceholder: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: COLORS.MUTED,
-    borderWidth: 1,
-    borderColor: COLORS.BORDER,
-  },
-  historyList: {
-    gap: spacingVariables.PADDING_15,
-  },
-  historyCard: {
-    flexDirection: "row",
-    backgroundColor: COLORS.CARD,
-    borderWidth: 1,
-    borderColor: COLORS.BORDER,
-    borderRadius: radiusVariables.RADIUS_LG,
-    overflow: "hidden",
-  },
-  historyPoster: {
-    width: 80,
-    height: 120,
-    backgroundColor: COLORS.MUTED,
-  },
-  historyPosterPlaceholder: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  historyInfo: {
-    flex: 1,
-    padding: spacingVariables.PADDING_15,
-    justifyContent: "space-between",
-  },
-  historyHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: spacingVariables.PADDING_5,
-  },
-  historyType: {
-    fontSize: fontSizes.FONT_SIZE_12,
-    fontFamily: fontFamilies.FONT_SEMIBOLD,
-    color: COLORS.PRIMARY,
-    textTransform: "uppercase",
-  },
-  historyDate: {
+  circleName: {
     fontSize: fontSizes.FONT_SIZE_12,
     fontFamily: fontFamilies.FONT_REGULAR,
     color: COLORS.MUTED_FOREGROUND,
+    maxWidth: 64,
   },
-  historyComment: {
+  placeholderText: {
     fontSize: fontSizes.FONT_SIZE_14,
     fontFamily: fontFamilies.FONT_REGULAR,
-    color: COLORS.FOREGROUND,
-    lineHeight: 20,
-    marginVertical: spacingVariables.PADDING_5,
-  },
-  historyVisibility: {
-    fontSize: fontSizes.FONT_SIZE_12,
-    fontFamily: fontFamilies.FONT_MEDIUM,
     color: COLORS.MUTED_FOREGROUND,
-    marginTop: spacingVariables.PADDING_5,
   },
 });

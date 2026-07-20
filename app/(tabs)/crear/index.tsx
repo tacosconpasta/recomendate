@@ -1,6 +1,7 @@
+import { Ionicons } from "@expo/vector-icons";
 import { StatusBar } from "expo-status-bar";
 import React, { useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Button, RadioGroup, TextField } from "../../../components";
 import { COLORS } from "../../../styles/variables/colors";
@@ -9,17 +10,26 @@ import { fontSizes } from "../../../styles/variables/fontSize";
 import { radiusVariables } from "../../../styles/variables/radius";
 import { spacingVariables } from "../../../styles/variables/spacing";
 
-const PRIVACY_OPTIONS = [
-  { label: "Público", value: "publico" },
-  { label: "Solo mi círculo", value: "circulo" },
-  { label: "Privado", value: "privado" },
+// Visibilidad de una recomendación (columna `visibilidad` en `recomendaciones`):
+// 'seguidores' la ve todo tu círculo; 'solo_destinatarios' solo las personas
+// que registres como destinatarios.
+const VISIBILITY_OPTIONS = [
+  { label: "Mis seguidores", value: "seguidores" },
+  { label: "Solo destinatarios", value: "solo_destinatarios" },
 ];
 
-//Crear recomendación: selección de contenido, destinatarios, comentario,
-//privacidad y publicación.
+// Límites del comentario según la restricción de la base de datos.
+const COMENTARIO_MIN = 10;
+const COMENTARIO_MAX = 500;
+
+// Crear recomendación: se elige el contenido (buscándolo aquí, ya que
+// recomendarlo es el único motivo para buscarlo), los destinatarios, el
+// comentario y la visibilidad.
 export default function Crear() {
   const [comentario, setComentario] = useState("");
-  const [privacidad, setPrivacidad] = useState<string | null>("circulo");
+  const [visibilidad, setVisibilidad] = useState<string | null>("seguidores");
+
+  const soloDestinatarios = visibilidad === "solo_destinatarios";
 
   return (
     <View style={styles.screen}>
@@ -33,19 +43,42 @@ export default function Crear() {
         >
           <Text style={styles.title}>Crear recomendación</Text>
 
-          <View style={styles.placeholderCard}>
-            <Text style={styles.placeholderTitle}>Película o serie</Text>
-            <Text style={styles.placeholderText}>
-              El buscador de contenido para seleccionar qué recomendar se
-              conectará al API.
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>Película o serie</Text>
+            <Pressable style={styles.pickerField}>
+              <Ionicons
+                name="search"
+                size={18}
+                color={COLORS.MUTED_FOREGROUND}
+              />
+              <Text style={styles.pickerPlaceholder}>
+                Buscar película o serie...
+              </Text>
+            </Pressable>
+            <Text style={styles.helperText}>
+              Los resultados vienen de TMDB; el tipo (película o serie) se toma
+              del contenido elegido.
             </Text>
           </View>
 
-          <View style={styles.placeholderCard}>
-            <Text style={styles.placeholderTitle}>Destinatarios</Text>
-            <Text style={styles.placeholderText}>
-              Aquí seleccionarás a una o varias personas de tu círculo.
-            </Text>
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>Destinatarios</Text>
+            <Pressable style={styles.pickerField}>
+              <Ionicons
+                name="people-outline"
+                size={18}
+                color={COLORS.MUTED_FOREGROUND}
+              />
+              <Text style={styles.pickerPlaceholder}>
+                Elegir personas de tu círculo...
+              </Text>
+            </Pressable>
+            {soloDestinatarios && (
+              <Text style={styles.helperText}>
+                Con visibilidad "Solo destinatarios" debes elegir al menos una
+                persona.
+              </Text>
+            )}
           </View>
 
           <TextField
@@ -55,14 +88,16 @@ export default function Crear() {
             numberOfLines={4}
             value={comentario}
             onChangeText={setComentario}
+            maxLength={COMENTARIO_MAX}
+            helperText={`Entre ${COMENTARIO_MIN} y ${COMENTARIO_MAX} caracteres.`}
           />
 
-          <View style={styles.privacySection}>
-            <Text style={styles.sectionLabel}>Privacidad</Text>
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>Visibilidad</Text>
             <RadioGroup
-              options={PRIVACY_OPTIONS}
-              value={privacidad}
-              onChange={setPrivacidad}
+              options={VISIBILITY_OPTIONS}
+              value={visibilidad}
+              onChange={setVisibilidad}
             />
           </View>
 
@@ -97,26 +132,7 @@ const styles = StyleSheet.create({
     color: COLORS.FOREGROUND,
   },
 
-  placeholderCard: {
-    backgroundColor: COLORS.MUTED,
-    borderRadius: radiusVariables.RADIUS_LG,
-    padding: spacingVariables.PADDING_20,
-    gap: spacingVariables.PADDING_5,
-  },
-
-  placeholderTitle: {
-    fontSize: fontSizes.FONT_SIZE_16,
-    fontFamily: fontFamilies.FONT_SEMIBOLD,
-    color: COLORS.FOREGROUND,
-  },
-
-  placeholderText: {
-    fontSize: fontSizes.FONT_SIZE_14,
-    fontFamily: fontFamilies.FONT_REGULAR,
-    color: COLORS.MUTED_FOREGROUND,
-  },
-
-  privacySection: {
+  section: {
     gap: spacingVariables.PADDING_10,
   },
 
@@ -124,5 +140,29 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.FONT_SIZE_14,
     fontFamily: fontFamilies.FONT_MEDIUM,
     color: COLORS.FOREGROUND,
+  },
+
+  pickerField: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacingVariables.PADDING_10,
+    backgroundColor: COLORS.MUTED,
+    borderWidth: 1,
+    borderColor: COLORS.BORDER,
+    borderRadius: radiusVariables.RADIUS_LG,
+    paddingHorizontal: spacingVariables.PADDING_15,
+    paddingVertical: spacingVariables.PADDING_15,
+  },
+
+  pickerPlaceholder: {
+    fontSize: fontSizes.FONT_SIZE_14,
+    fontFamily: fontFamilies.FONT_REGULAR,
+    color: COLORS.PLACEHOLDER,
+  },
+
+  helperText: {
+    fontSize: fontSizes.FONT_SIZE_12,
+    fontFamily: fontFamilies.FONT_REGULAR,
+    color: COLORS.MUTED_FOREGROUND,
   },
 });

@@ -56,7 +56,10 @@ const RECOMENDADAS: ItemType[] = [
   }
 ];
 
-const STATUS_OPTIONS = ["Pendiente", "Vista", "Recomendada por mí"];
+// El estado de una entrada de lista solo puede ser 'pendiente' o 'vista'
+// (restricción de `listas_usuarios`). "Recomendadas" no es un estado: son las
+// recomendaciones que el propio usuario publicó, por eso no se cambia su estado.
+const STATUS_OPTIONS = ["Pendiente", "Vista"];
 const TABS = ["Pendientes", "Vistas", "Recomendadas"];
 
 export default function Listas() {
@@ -135,7 +138,11 @@ export default function Listas() {
                 title={item.title}
                 status={item.status}
                 recommendedBy={item.recommendedBy}
-                onChangeStatus={() => handleOpenModal(item)}
+                onChangeStatus={
+                  activeTab === "Recomendadas"
+                    ? undefined
+                    : () => handleOpenModal(item)
+                }
               />
             ))}
           </View>
