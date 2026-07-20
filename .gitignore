@@ -34,3 +34,9 @@ yarn-error.*
 
 # typescript
 *.tsbuildinfo
+
+# agents
+.agents/
+
+#files
+*.gen_db.sql

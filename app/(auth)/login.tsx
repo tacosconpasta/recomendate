@@ -9,6 +9,7 @@ import {
   StyleSheet,
   Text,
   View,
+  Image
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Button, Popup, TextField } from "../../components";
@@ -24,51 +25,157 @@ export default function Login() {
   const router = useRouter();
   const { login } = useAuth();
 
+  const [isLoginView, setIsLoginView] = useState(true);
+
+  // Campos compartidos (Login y Registro)
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+
+  // Campos exclusivos de Registro (alineados con tabla `usuarios` en gen_db.sql)
+  const [nombre, setNombre] = useState("");           // VARCHAR(25) NOT NULL
+  const [apellido, setApellido] = useState("");       // VARCHAR(25) NOT NULL
+  const [nombreUsuario, setNombreUsuario] = useState(""); // VARCHAR(30) NOT NULL UNIQUE
+
+  // Errores por campo (inline)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string | undefined>>({});
+
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleLogin = async () => {
+  // --- Validadores individuales ---
+  const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  const validators: Record<string, () => string | undefined> = {
+    nombre: () => {
+      if (!nombre.trim()) return "El nombre es obligatorio.";
+      if (nombre.trim().length > 25) return "Máximo 25 caracteres.";
+      return undefined;
+    },
+    apellido: () => {
+      if (!apellido.trim()) return "El apellido es obligatorio.";
+      if (apellido.trim().length > 25) return "Máximo 25 caracteres.";
+      return undefined;
+    },
+    nombreUsuario: () => {
+      if (!nombreUsuario.trim()) return "El nombre de usuario es obligatorio.";
+      if (nombreUsuario.trim().length < 3) return "Mínimo 3 caracteres.";
+      if (nombreUsuario.trim().length > 30) return "Máximo 30 caracteres.";
+      if (!/^[a-zA-Z0-9._]+$/.test(nombreUsuario.trim()))
+        return "Solo letras, números, puntos y guiones bajos.";
+      return undefined;
+    },
+    email: () => {
+      if (!email.trim()) return "El correo electrónico es obligatorio.";
+      if (!EMAIL_REGEX.test(email.trim())) return "Ingresa un correo válido.";
+      if (email.trim().length > 254) return "Máximo 254 caracteres.";
+      return undefined;
+    },
+    password: () => {
+      if (!password) return "La contraseña es obligatoria.";
+      if (password.length < 6) return "Mínimo 6 caracteres.";
+      return undefined;
+    },
+  };
+
+  const validateField = (field: string) => {
+    const validator = validators[field];
+    if (!validator) return;
+    setFieldErrors((prev) => ({ ...prev, [field]: validator() }));
+  };
+
+  const validateAllFields = (): boolean => {
+    const fieldsToValidate = isLoginView
+      ? ["email", "password"]
+      : ["nombre", "apellido", "nombreUsuario", "email", "password"];
+
+    const newErrors: Record<string, string | undefined> = {};
+    let hasError = false;
+
+    for (const field of fieldsToValidate) {
+      const result = validators[field]?.();
+      newErrors[field] = result;
+      if (result) hasError = true;
+    }
+
+    setFieldErrors(newErrors);
+    return !hasError;
+  };
+
+  // Limpiar errores de campos de registro al cambiar de vista
+  const handleToggleView = () => {
+    setFieldErrors({});
+    setError(null);
+    setIsLoginView(!isLoginView);
+  };
+
+  const handleSubmit = async () => {
     setError(null);
 
-    //Modo desarrollo: con el guard desactivado se entra directo a las vistas
-    //sin backend; el flujo real se restaura al activar AUTH_GUARD_ENABLED.
     if (!AUTH_GUARD_ENABLED) {
       router.replace("/(tabs)/inicio");
       return;
     }
+
+    // Validar todos los campos antes de enviar
+    if (!validateAllFields()) return;
 
     setIsLoading(true);
 
     try {
       if (API_BASE_URL === "") {
         setError(
-          "La URL del servidor no está configurada localmente. Por favor, contactar a soporte.",
+          "La URL del servidor no está configurada localmente. Por favor, contactar a soporte."
         );
         setIsLoading(false);
         return;
       }
 
-      const response = await fetch(`${API_BASE_URL}/auth/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
+      if (isLoginView) {
+        // Flujo de Iniciar Sesión
+        const response = await fetch(`${API_BASE_URL}/auth/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: email.trim(), password }),
+        });
 
-      if (!response.ok) {
-        const text = await response.text();
-        setError(text || "Correo electrónico o contraseña incorrectos.");
+        if (!response.ok) {
+          const text = await response.text();
+          setError(text || "Correo electrónico o contraseña incorrectos.");
+          return;
+        }
+
+        const data = await response.json();
+        await login(data.accessToken, data.refreshToken, {
+          nombre: data.nombre,
+          apellido: data.apellido,
+          email: data.email,
+        });
+
+      } else {
+        // Flujo de Registro — payload alineado con tabla `usuarios`
+        const response = await fetch(`${API_BASE_URL}/auth/register`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            nombre: nombre.trim(),
+            apellido: apellido.trim(),
+            nombre_usuario: nombreUsuario.trim(),
+            email: email.trim(),
+            password,
+          }),
+        });
+
+        if (!response.ok) {
+          const text = await response.text();
+          setError(text || "Error al crear la cuenta.");
+          return;
+        }
+
+        // Si el registro hace login automático o requiere verificar el correo
+        setIsLoginView(true);
+        setError("Cuenta creada exitosamente. Por favor, inicia sesión.");
         return;
       }
-
-      const data = await response.json();
-
-      await login(data.accessToken, data.refreshToken, {
-        nombre: data.nombre,
-        apellido: data.apellido,
-        email: data.email,
-      });
 
       router.replace("/(tabs)/inicio");
     } catch {
@@ -78,82 +185,174 @@ export default function Login() {
     }
   };
 
+  // --- Bloque reutilizable: Cabecera Cinemática ---
+  const renderImageHeader = () => (
+    <View style={isLoginView ? styles.imageContainerFixed : styles.imageContainerScrollable}>
+      {/* TODO: Reemplaza source={{ uri: '...' }} con tu require('../../assets/images/tu-imagen.jpg') */}
+      <Image 
+        source={{ uri: 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?q=80&w=2070&auto=format&fit=crop' }} 
+        style={styles.image}
+        resizeMode="cover"
+      />
+      <View style={styles.imageOverlay} />
+      <Text style={styles.imageText}>RECOMENDATE</Text>
+    </View>
+  );
+
+  // --- Bloque reutilizable: Formulario ---
+  const renderForm = () => (
+    <View style={isLoginView ? styles.cardFixed : styles.cardScrollable}>
+      <Text style={styles.title}>
+        {isLoginView ? "Bienvenido de nuevo" : "Únete a la comunidad"}
+      </Text>
+
+      <View style={styles.form}>
+        {!isLoginView && (
+          <>
+            <TextField
+              label="Nombre"
+              placeholder="Juan"
+              autoCapitalize="words"
+              value={nombre}
+              onChangeText={setNombre}
+              onBlur={() => validateField("nombre")}
+              maxLength={25}
+              error={fieldErrors.nombre}
+            />
+
+            <TextField
+              label="Apellido"
+              placeholder="Pérez"
+              autoCapitalize="words"
+              value={apellido}
+              onChangeText={setApellido}
+              onBlur={() => validateField("apellido")}
+              maxLength={25}
+              error={fieldErrors.apellido}
+            />
+
+            <TextField
+              label="Nombre de usuario"
+              placeholder="juanperez"
+              autoCapitalize="none"
+              autoCorrect={false}
+              value={nombreUsuario}
+              onChangeText={setNombreUsuario}
+              onBlur={() => validateField("nombreUsuario")}
+              maxLength={30}
+              error={fieldErrors.nombreUsuario}
+              helperText="Solo letras, números, puntos y guiones bajos."
+            />
+          </>
+        )}
+
+        <TextField
+          label="Correo electrónico"
+          placeholder="correo@ejemplo.com"
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoCorrect={false}
+          value={email}
+          onChangeText={setEmail}
+          onBlur={() => validateField("email")}
+          error={fieldErrors.email}
+        />
+
+        <TextField
+          label="Contraseña"
+          placeholder="Tu contraseña"
+          secureTextEntry
+          value={password}
+          onChangeText={setPassword}
+          onBlur={() => validateField("password")}
+          error={fieldErrors.password}
+        />
+
+        <Button
+          text={
+            isLoading
+              ? "Cargando..."
+              : isLoginView
+              ? "Iniciar sesión"
+              : "Crear cuenta"
+          }
+          onPress={handleSubmit}
+          size="large"
+          loading={isLoading}
+          disabled={isLoading}
+          style={styles.button}
+        />
+
+        <Pressable
+          onPress={handleToggleView}
+          style={styles.toggleViewButton}
+        >
+          <Text style={styles.toggleViewText}>
+            {isLoginView ? "¿No tienes cuenta? " : "¿Ya tienes cuenta? "}
+            <Text style={{ color: "#F97316", fontFamily: fontFamilies.FONT_BOLD }}>
+              {isLoginView ? "Regístrate" : "Inicia sesión"}
+            </Text>
+          </Text>
+        </Pressable>
+
+        {/* Footer para Devs */}
+        {isLoginView && (
+          <View style={styles.footer}>
+            <Button
+              text="Estilos (dev)"
+              variant="ghost"
+              size="small"
+              onPress={() => router.push("/styles")}
+            />
+          </View>
+        )}
+      </View>
+    </View>
+  );
+
   return (
     <View style={styles.screen}>
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
 
-      <SafeAreaView style={styles.flex}>
+      {isLoginView ? (
+        // LOGIN: Imagen fija arriba + tarjeta con scroll interno
+        <>
+          {renderImageHeader()}
+          <View style={styles.cardWrapper}>
+            <KeyboardAvoidingView
+              style={styles.flex}
+              behavior={Platform.OS === "ios" ? "padding" : undefined}
+            >
+              <ScrollView
+                contentContainerStyle={styles.cardContent}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+              >
+                {renderForm()}
+              </ScrollView>
+            </KeyboardAvoidingView>
+          </View>
+        </>
+      ) : (
+        // REGISTRO: Todo scrollea junto (imagen + formulario)
         <KeyboardAvoidingView
           style={styles.flex}
           behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
           <ScrollView
-            contentContainerStyle={styles.content}
+            contentContainerStyle={styles.registerScrollContent}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            <View style={styles.header}>
-              <Text style={styles.title}>Recomendate</Text>
-              <Text style={styles.subtitle}>
-                Inicia sesión para descubrir qué películas te recomiendan tus
-                amigos.
-              </Text>
-            </View>
-
-            <View style={styles.form}>
-              <TextField
-                label="Correo electrónico"
-                placeholder="correo@ejemplo.com"
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoCorrect={false}
-                value={email}
-                onChangeText={setEmail}
-              />
-
-              <TextField
-                label="Contraseña"
-                placeholder="Tu contraseña"
-                secureTextEntry
-                value={password}
-                onChangeText={setPassword}
-              />
-
-              <Button
-                text={isLoading ? "Iniciando sesión..." : "Iniciar sesión"}
-                onPress={handleLogin}
-                size="large"
-                loading={isLoading}
-                disabled={
-                  isLoading || (AUTH_GUARD_ENABLED && (!email || !password))
-                }
-                style={styles.button}
-              />
-
-              <View style={styles.registerRow}>
-                <Text style={styles.registerText}>¿No tienes cuenta? </Text>
-                <Pressable onPress={() => router.push("/(auth)/register")}>
-                  <Text style={styles.registerLink}>Regístrate</Text>
-                </Pressable>
-              </View>
-            </View>
-
-            {/* Acceso para desarrolladores a la galería de estilos */}
-            <View style={styles.footer}>
-              <Button
-                text="Estilos (dev)"
-                variant="ghost"
-                size="small"
-                onPress={() => router.push("/styles")}
-              />
-            </View>
+            {renderImageHeader()}
+            {renderForm()}
           </ScrollView>
         </KeyboardAvoidingView>
-      </SafeAreaView>
+      )}
 
       <Popup
         visible={error !== null}
-        title="Error"
+        title="Atención"
         message={error ?? undefined}
         variant="error"
         onClose={() => setError(null)}
@@ -165,65 +364,103 @@ export default function Login() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: COLORS.BACKGROUND,
+    backgroundColor: "#000", // Fondo oscuro detrás de la imagen
   },
-
   flex: {
     flex: 1,
   },
 
-  content: {
-    flexGrow: 1,
-    paddingHorizontal: spacingVariables.PADDING_20,
-    paddingTop: spacingVariables.PADDING_60,
-    paddingBottom: spacingVariables.PADDING_20,
-    gap: spacingVariables.PADDING_40,
-  },
-
-  header: {
-    gap: spacingVariables.PADDING_10,
-  },
-
-  title: {
-    fontSize: fontSizes.FONT_SIZE_28,
-    fontFamily: fontFamilies.FONT_BOLD,
-    color: COLORS.FOREGROUND,
-  },
-
-  subtitle: {
-    fontSize: fontSizes.FONT_SIZE_16,
-    fontFamily: fontFamilies.FONT_REGULAR,
-    color: COLORS.MUTED_FOREGROUND,
-  },
-
-  form: {
-    gap: spacingVariables.PADDING_20,
-  },
-
-  button: {
-    width: "100%",
-  },
-
-  registerRow: {
-    flexDirection: "row",
+  // --- Imagen: versión fija (Login) ---
+  imageContainerFixed: {
+    flex: 0.45,
+    backgroundColor: "#000",
     justifyContent: "center",
     alignItems: "center",
   },
 
-  registerText: {
-    fontSize: fontSizes.FONT_SIZE_14,
-    fontFamily: fontFamilies.FONT_REGULAR,
-    color: COLORS.MUTED_FOREGROUND,
+  // --- Imagen: versión scrollable (Registro) ---
+  imageContainerScrollable: {
+    height: 280,
+    backgroundColor: "#000",
+    justifyContent: "center",
+    alignItems: "center",
   },
 
-  registerLink: {
+  image: {
+    ...StyleSheet.absoluteFillObject,
+    opacity: 0.6,
+  },
+  imageOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(0,0,0,0.3)",
+  },
+  imageText: {
+    color: "#FFFFFF",
+    fontSize: fontSizes.FONT_SIZE_28,
+    fontFamily: fontFamilies.FONT_BOLD,
+    letterSpacing: 4,
+    zIndex: 2,
+    marginTop: 20,
+  },
+
+  // --- Tarjeta fija (Login) ---
+  cardWrapper: {
+    flex: 0.55,
+    backgroundColor: COLORS.BACKGROUND,
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
+    marginTop: -30,
+    overflow: "hidden",
+  },
+  cardFixed: {},
+
+  // --- Tarjeta scrollable (Registro) ---
+  cardScrollable: {
+    backgroundColor: COLORS.BACKGROUND,
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
+    marginTop: -30,
+    paddingHorizontal: spacingVariables.PADDING_30,
+    paddingTop: spacingVariables.PADDING_40,
+    paddingBottom: spacingVariables.PADDING_40,
+  },
+
+  // --- Contenido dentro del scroll ---
+  cardContent: {
+    flexGrow: 1,
+    paddingHorizontal: spacingVariables.PADDING_30,
+    paddingTop: spacingVariables.PADDING_40,
+    paddingBottom: spacingVariables.PADDING_20,
+  },
+  registerScrollContent: {
+    flexGrow: 1,
+  },
+
+  title: {
+    fontSize: fontSizes.FONT_SIZE_24,
+    fontFamily: fontFamilies.FONT_BOLD,
+    color: COLORS.FOREGROUND,
+    marginBottom: spacingVariables.PADDING_30,
+    textAlign: "center",
+  },
+  form: {
+    gap: spacingVariables.PADDING_20,
+  },
+  button: {
+    width: "100%",
+    marginTop: spacingVariables.PADDING_10,
+  },
+  toggleViewButton: {
+    alignItems: "center",
+    marginTop: spacingVariables.PADDING_20,
+  },
+  toggleViewText: {
     fontSize: fontSizes.FONT_SIZE_14,
     fontFamily: fontFamilies.FONT_SEMIBOLD,
     color: COLORS.FOREGROUND,
   },
-
   footer: {
-    marginTop: "auto",
+    marginTop: spacingVariables.PADDING_30,
     alignItems: "center",
   },
 });
