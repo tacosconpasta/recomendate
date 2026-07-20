@@ -7,6 +7,7 @@ import {
   View,
 } from "react-native";
 import { COLORS } from "../../styles/variables/colors";
+import { fontFamilies } from "../../styles/variables/fonts";
 import { fontSizes } from "../../styles/variables/fontSize";
 import { radiusVariables } from "../../styles/variables/radius";
 import { spacingVariables } from "../../styles/variables/spacing";
@@ -173,17 +174,19 @@ const styles = StyleSheet.create({
 
   title: {
     fontSize: fontSizes.FONT_SIZE_14,
-    fontWeight: "600",
+    fontFamily: fontFamilies.FONT_SEMIBOLD,
     color: COLORS.FOREGROUND,
   },
 
   message: {
     fontSize: fontSizes.FONT_SIZE_12,
+    fontFamily: fontFamilies.FONT_REGULAR,
     color: COLORS.MUTED_FOREGROUND,
   },
 
   closeText: {
     fontSize: fontSizes.FONT_SIZE_14,
+    fontFamily: fontFamilies.FONT_REGULAR,
     color: COLORS.MUTED_FOREGROUND,
     padding: spacingVariables.PADDING_5,
   },

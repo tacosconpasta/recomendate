@@ -9,6 +9,7 @@ import {
   ViewStyle,
 } from "react-native";
 import { COLORS } from "../../styles/variables/colors";
+import { fontFamilies } from "../../styles/variables/fonts";
 import { fontSizes } from "../../styles/variables/fontSize";
 import { spacingVariables } from "../../styles/variables/spacing";
 
@@ -80,7 +81,7 @@ const styles = StyleSheet.create({
 
   title: {
     fontSize: fontSizes.FONT_SIZE_16,
-    fontWeight: "500",
+    fontFamily: fontFamilies.FONT_MEDIUM,
     color: COLORS.FOREGROUND,
     flex: 1,
     marginRight: spacingVariables.PADDING_10,

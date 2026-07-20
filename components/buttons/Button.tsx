@@ -9,6 +9,7 @@ import {
   ViewStyle,
 } from "react-native";
 import { COLORS } from "../../styles/variables/colors";
+import { fontFamilies } from "../../styles/variables/fonts";
 import { fontSizes } from "../../styles/variables/fontSize";
 import { radiusVariables } from "../../styles/variables/radius";
 import { spacingVariables } from "../../styles/variables/spacing";
@@ -145,7 +146,7 @@ const styles = StyleSheet.create({
   },
 
   text: {
-    fontWeight: "600",
+    fontFamily: fontFamilies.FONT_SEMIBOLD,
   },
 
   disabled: {

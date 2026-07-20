@@ -8,6 +8,7 @@ import {
   View,
 } from "react-native";
 import { COLORS } from "../../styles/variables/colors";
+import { fontFamilies } from "../../styles/variables/fonts";
 import { fontSizes } from "../../styles/variables/fontSize";
 import { radiusVariables } from "../../styles/variables/radius";
 import { spacingVariables } from "../../styles/variables/spacing";
@@ -83,12 +84,14 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     fontSize: fontSizes.FONT_SIZE_14,
+    fontFamily: fontFamilies.FONT_REGULAR,
     color: COLORS.FOREGROUND,
     padding: 0,
   },
 
   clearText: {
     fontSize: fontSizes.FONT_SIZE_14,
+    fontFamily: fontFamilies.FONT_REGULAR,
     color: COLORS.MUTED_FOREGROUND,
     paddingLeft: spacingVariables.PADDING_10,
   },

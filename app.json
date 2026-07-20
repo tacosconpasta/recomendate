@@ -2,6 +2,12 @@
   "expo": {
     "name": "recomendate",
     "slug": "recomendate",
-    "version": "1.0.0"
+    "version": "1.0.0",
+    "scheme": "recomendate",
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-splash-screen"
+    ]
   }
 }

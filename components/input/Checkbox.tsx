@@ -1,6 +1,7 @@
 import React from "react";
 import { Pressable, StyleSheet, Text, View, ViewStyle } from "react-native";
 import { COLORS } from "../../styles/variables/colors";
+import { fontFamilies } from "../../styles/variables/fonts";
 import { fontSizes } from "../../styles/variables/fontSize";
 import { spacingVariables } from "../../styles/variables/spacing";
 
@@ -76,6 +77,7 @@ const styles = StyleSheet.create({
 
   label: {
     fontSize: fontSizes.FONT_SIZE_14,
+    fontFamily: fontFamilies.FONT_REGULAR,
     color: COLORS.FOREGROUND,
     flexShrink: 1,
   },

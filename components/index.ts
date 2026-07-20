@@ -14,6 +14,9 @@ export type { RadioOption } from "./input/RadioGroup";
 
 export { default as Collapsible } from "./menu/Collapsible";
 
+export { default as TabBar } from "./navigation/TabBar";
+export { default as TabButton } from "./navigation/TabButton";
+
 export { default as Popup } from "./feedback/Popup";
 export type { PopupVariant } from "./feedback/Popup";
 export { default as Modal } from "./feedback/Modal";

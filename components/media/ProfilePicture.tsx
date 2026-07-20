@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Image, StyleSheet, Text, View, ViewStyle } from "react-native";
 import { COLORS } from "../../styles/variables/colors";
+import { fontFamilies } from "../../styles/variables/fonts";
 
 type ProfilePictureProps = {
   uri?: string | null;
@@ -69,7 +70,7 @@ const styles = StyleSheet.create({
   },
 
   initials: {
-    fontWeight: "600",
+    fontFamily: fontFamilies.FONT_SEMIBOLD,
     color: COLORS.MUTED_FOREGROUND,
   },
 });

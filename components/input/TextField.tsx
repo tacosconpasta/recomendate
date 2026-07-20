@@ -8,6 +8,7 @@ import {
   ViewStyle,
 } from "react-native";
 import { COLORS } from "../../styles/variables/colors";
+import { fontFamilies } from "../../styles/variables/fonts";
 import { fontSizes } from "../../styles/variables/fontSize";
 import { radiusVariables } from "../../styles/variables/radius";
 import { spacingVariables } from "../../styles/variables/spacing";
@@ -66,7 +67,7 @@ export default function TextField({
 const styles = StyleSheet.create({
   label: {
     fontSize: fontSizes.FONT_SIZE_14,
-    fontWeight: "500",
+    fontFamily: fontFamilies.FONT_MEDIUM,
     color: COLORS.FOREGROUND,
     marginBottom: spacingVariables.PADDING_5,
   },
@@ -78,6 +79,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacingVariables.PADDING_15,
     paddingVertical: spacingVariables.PADDING_10,
     fontSize: fontSizes.FONT_SIZE_16,
+    fontFamily: fontFamilies.FONT_REGULAR,
     color: COLORS.FOREGROUND,
     backgroundColor: COLORS.BACKGROUND,
   },
@@ -97,12 +99,14 @@ const styles = StyleSheet.create({
 
   errorText: {
     fontSize: fontSizes.FONT_SIZE_12,
+    fontFamily: fontFamilies.FONT_REGULAR,
     color: COLORS.DESTRUCTIVE,
     marginTop: spacingVariables.PADDING_5,
   },
 
   helperText: {
     fontSize: fontSizes.FONT_SIZE_12,
+    fontFamily: fontFamilies.FONT_REGULAR,
     color: COLORS.MUTED_FOREGROUND,
     marginTop: spacingVariables.PADDING_5,
   },

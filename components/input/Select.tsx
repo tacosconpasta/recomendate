@@ -9,6 +9,7 @@ import {
   ViewStyle,
 } from "react-native";
 import { COLORS } from "../../styles/variables/colors";
+import { fontFamilies } from "../../styles/variables/fonts";
 import { fontSizes } from "../../styles/variables/fontSize";
 import { radiusVariables } from "../../styles/variables/radius";
 import { spacingVariables } from "../../styles/variables/spacing";
@@ -129,7 +130,7 @@ export default function Select({
 const styles = StyleSheet.create({
   label: {
     fontSize: fontSizes.FONT_SIZE_14,
-    fontWeight: "500",
+    fontFamily: fontFamilies.FONT_MEDIUM,
     color: COLORS.FOREGROUND,
     marginBottom: spacingVariables.PADDING_5,
   },
@@ -162,6 +163,7 @@ const styles = StyleSheet.create({
   triggerText: {
     flex: 1,
     fontSize: fontSizes.FONT_SIZE_16,
+    fontFamily: fontFamilies.FONT_REGULAR,
     color: COLORS.FOREGROUND,
     marginRight: spacingVariables.PADDING_10,
   },
@@ -172,6 +174,7 @@ const styles = StyleSheet.create({
 
   errorText: {
     fontSize: fontSizes.FONT_SIZE_12,
+    fontFamily: fontFamilies.FONT_REGULAR,
     color: COLORS.DESTRUCTIVE,
     marginTop: spacingVariables.PADDING_5,
   },
@@ -216,16 +219,17 @@ const styles = StyleSheet.create({
 
   optionText: {
     fontSize: fontSizes.FONT_SIZE_16,
+    fontFamily: fontFamilies.FONT_REGULAR,
     color: COLORS.FOREGROUND,
   },
 
   optionTextSelected: {
-    fontWeight: "600",
+    fontFamily: fontFamilies.FONT_SEMIBOLD,
   },
 
   checkText: {
     fontSize: fontSizes.FONT_SIZE_16,
+    fontFamily: fontFamilies.FONT_SEMIBOLD,
     color: COLORS.FOREGROUND,
-    fontWeight: "600",
   },
 });

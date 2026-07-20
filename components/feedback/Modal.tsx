@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import Button from "../buttons/Button";
 import { COLORS } from "../../styles/variables/colors";
+import { fontFamilies } from "../../styles/variables/fonts";
 import { fontSizes } from "../../styles/variables/fontSize";
 import { radiusVariables } from "../../styles/variables/radius";
 import { spacingVariables } from "../../styles/variables/spacing";
@@ -97,7 +98,7 @@ const styles = StyleSheet.create({
 
   title: {
     fontSize: fontSizes.FONT_SIZE_18,
-    fontWeight: "600",
+    fontFamily: fontFamilies.FONT_SEMIBOLD,
     color: COLORS.FOREGROUND,
   },
 
